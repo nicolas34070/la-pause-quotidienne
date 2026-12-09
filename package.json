@@ -1,0 +1,35 @@
+{
+  "name": "la-pause-quotidienne",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "La pause quotidienne — 4 mini-jeux quotidiens en français : Calibre, Fourchette, Méridien et Timeliner.",
+  "scripts": {
+    "dev": "vite",
+    "validate": "tsx scripts/validate-all.ts",
+    "prebuild": "npm run validate",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "svelte-check --tsconfig ./tsconfig.json && tsc --noEmit -p tsconfig.worker.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "dependencies": {
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250401.0",
+    "@sveltejs/vite-plugin-svelte": "^5.0.3",
+    "@tsconfig/svelte": "^5.0.4",
+    "@types/node": "^22.14.0",
+    "svelte": "^5.25.8",
+    "svelte-check": "^4.1.6",
+    "tslib": "^2.8.1",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.0",
+    "vitest": "^3.1.1",
+    "wrangler": "^4.171.0"
+  }
+}

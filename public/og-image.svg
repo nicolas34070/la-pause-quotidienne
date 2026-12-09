@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" fill="none">
+  <rect width="1200" height="630" fill="#f6f3ec" />
+  <rect x="44" y="44" width="1112" height="542" rx="28" fill="#fffdf9" stroke="#ddd6c7" stroke-width="2" />
+  <g transform="translate(100, 120)">
+    <rect x="0" y="0" width="24" height="24" rx="6" fill="#c2410c" />
+    <rect x="30" y="0" width="24" height="24" rx="6" fill="#d97706" />
+    <rect x="0" y="30" width="24" height="24" rx="6" fill="#2b6b8a" />
+    <rect x="30" y="30" width="24" height="24" rx="6" fill="#191714" />
+  </g>
+  <text x="100" y="255" font-family="Georgia, serif" font-size="68" font-weight="700" fill="#191714">
+    La pause quotidienne
+  </text>
+  <text x="100" y="320" font-family="system-ui, sans-serif" font-size="30" fill="#5e5850">
+    4 mini-jeux quotidiens de culture, de logique et d’intuition.
+  </text>
+  <g transform="translate(100, 390)" font-family="system-ui, sans-serif" font-size="22" font-weight="600">
+    <rect x="0" y="0" width="215" height="62" rx="14" fill="#f6f3ec" stroke="#ddd6c7" />
+    <circle cx="30" cy="31" r="7" fill="#c2410c" />
+    <text x="50" y="39" fill="#191714">Calibre</text>
+
+    <rect x="235" y="0" width="230" height="62" rx="14" fill="#f6f3ec" stroke="#ddd6c7" />
+    <circle cx="265" cy="31" r="7" fill="#d97706" />
+    <text x="285" y="39" fill="#191714">Fourchette</text>
+
+    <rect x="485" y="0" width="220" height="62" rx="14" fill="#f6f3ec" stroke="#ddd6c7" />
+    <circle cx="515" cy="31" r="7" fill="#2b6b8a" />
+    <text x="535" y="39" fill="#191714">Méridien</text>
+
+    <rect x="725" y="0" width="230" height="62" rx="14" fill="#f6f3ec" stroke="#ddd6c7" />
+    <circle cx="755" cy="31" r="7" fill="#9a3412" />
+    <text x="775" y="39" fill="#191714">Timeliner</text>
+  </g>
+</svg>

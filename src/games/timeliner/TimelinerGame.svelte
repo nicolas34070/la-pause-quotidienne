@@ -1,0 +1,290 @@
+<script lang="ts">
+  import './timeliner.css';
+  import rawEvents from './data/events.json';
+  import { EventsDatasetSchema, type HistoricalEvent } from './types/event';
+  import {
+    computeScorePoints,
+    evaluateExpertTimeline,
+    evaluatePlacement,
+    formatLocalDate,
+    generateDailyPuzzle,
+    getCountdownToNextDay,
+    type GameMode,
+    type PlacedCard,
+  } from './engine';
+  import {
+    hydrateTimeline,
+    loadDailyState,
+    loadStats,
+    recordCompletedGame,
+    saveDailyState,
+    type PlayerStats,
+  } from './state/storage';
+  import ActiveCard from './components/ActiveCard.svelte';
+  import Timeline from './components/Timeline.svelte';
+  import ResultModal from './components/ResultModal.svelte';
+  import HelpModal from './components/HelpModal.svelte';
+  import GameHeader from '../../components/GameHeader.svelte';
+  import AppFooter from '../../components/AppFooter.svelte';
+  import type { GameId } from '../../lib/games';
+  import type { ThemeMode } from '../../lib/theme';
+
+  interface Props {
+    theme: ThemeMode;
+    onToggleTheme: () => void;
+    onGoHome: () => void;
+    onNavigateGame: (id: GameId) => void;
+    onOpenContact: (game: GameId) => void;
+  }
+
+  let { theme, onToggleTheme, onGoHome, onNavigateGame, onOpenContact }: Props = $props();
+
+  const events: HistoricalEvent[] = EventsDatasetSchema.parse(rawEvents);
+  const todayDate = formatLocalDate();
+  const puzzle = generateDailyPuzzle(events, todayDate);
+
+  const saved = loadDailyState(todayDate);
+  const restoredTimeline =
+    saved && saved.bucketId === puzzle.bucket.id ? hydrateTimeline(puzzle, saved) : null;
+
+  let mode = $state<GameMode>(restoredTimeline && saved ? saved.mode : 'classic');
+  let timeline = $state<PlacedCard[]>(
+    restoredTimeline ?? [{ event: puzzle.referenceEvent, status: 'reference' }],
+  );
+  let results = $state<boolean[]>(restoredTimeline && saved ? saved.results : []);
+  let currentIndex = $state<number>(restoredTimeline && saved ? saved.currentIndex : 0);
+  let completed = $state<boolean>(restoredTimeline && saved ? saved.completed : false);
+  let points = $state<number>(restoredTimeline && saved ? saved.points : 0);
+
+  let stats = $state<PlayerStats>(loadStats());
+  let isDragging = $state(false);
+  let lastPlacedId = $state<string | null>(null);
+  let feedback = $state<{ ok: boolean; text: string; key: number } | null>(null);
+  let feedbackCounter = 0;
+
+  let showResultModal = $state(false);
+  let showHelpModal = $state(false);
+
+  const initialCountdown = getCountdownToNextDay(puzzle.dateString);
+  let countdown = $state(initialCountdown.countdown);
+  let nextDayReady = $state(initialCountdown.nextDayReady);
+
+  $effect(() => {
+    if (!completed && !showResultModal) return;
+    const update = (): void => {
+      const next = getCountdownToNextDay(puzzle.dateString);
+      countdown = next.countdown;
+      nextDayReady = next.nextDayReady;
+    };
+    update();
+    const id = setInterval(update, 1000);
+    return () => clearInterval(id);
+  });
+
+  function handlePlayNextDay(): void {
+    window.location.reload();
+  }
+
+  const modeLocked = $derived(currentIndex > 0 || completed);
+  const readyToValidate = $derived(
+    mode === 'expert' && !completed && currentIndex >= puzzle.queue.length,
+  );
+  const currentEvent = $derived(
+    !completed && currentIndex < puzzle.queue.length ? (puzzle.queue[currentIndex] ?? null) : null,
+  );
+
+  function persistState(): void {
+    saveDailyState({
+      dateString: puzzle.dateString,
+      puzzleNumber: puzzle.puzzleNumber,
+      bucketId: puzzle.bucket.id,
+      mode,
+      placedIds: timeline.map((item) => ({ id: item.event.id, status: item.status })),
+      results: [...results],
+      currentIndex,
+      completed,
+      points,
+    });
+  }
+
+  function formatWrongFeedback(event: HistoricalEvent): string {
+    if (event.day !== undefined) {
+      return `C'était le ${event.displayDate}`;
+    }
+    if (event.displayDate.startsWith('v. ')) {
+      return `C'était vers ${event.displayDate.slice(3)}`;
+    }
+    return `C'était en ${event.displayDate}`;
+  }
+
+  function handleSelectMode(nextMode: GameMode): void {
+    if (modeLocked) return;
+    mode = nextMode;
+  }
+
+  function handleInsertAt(slotIndex: number): void {
+    const candidate = currentEvent;
+    if (!candidate || completed) return;
+
+    isDragging = false;
+    lastPlacedId = candidate.id;
+
+    if (mode === 'expert') {
+      const clamped = Math.max(0, Math.min(slotIndex, timeline.length));
+      const nextTimeline = [...timeline];
+      nextTimeline.splice(clamped, 0, { event: candidate, status: 'pending' });
+      timeline = nextTimeline;
+      currentIndex = currentIndex + 1;
+      persistState();
+      return;
+    }
+
+    const outcome = evaluatePlacement(timeline, candidate, slotIndex);
+    timeline = outcome.updatedTimeline;
+    results = [...results, outcome.correct];
+    feedbackCounter += 1;
+
+    feedback = outcome.correct
+      ? { ok: true, text: `Exact · ${candidate.displayDate}`, key: feedbackCounter }
+      : { ok: false, text: formatWrongFeedback(candidate), key: feedbackCounter };
+
+    const nextIndex = currentIndex + 1;
+    currentIndex = nextIndex;
+
+    const correctCount = results.filter(Boolean).length;
+    if (nextIndex >= puzzle.queue.length) {
+      completed = true;
+      points = computeScorePoints('classic', correctCount, puzzle.queue.length).totalPoints;
+      stats = recordCompletedGame(puzzle.dateString, correctCount, puzzle.queue.length, points);
+      setTimeout(() => {
+        showResultModal = true;
+      }, 750);
+    } else {
+      points = correctCount * 100;
+    }
+
+    persistState();
+  }
+
+  function handleMoveCard(fromIndex: number, toIndex: number): void {
+    if (mode !== 'expert' || completed) return;
+    if (
+      fromIndex < 0 ||
+      fromIndex >= timeline.length ||
+      toIndex < 0 ||
+      toIndex >= timeline.length ||
+      fromIndex === toIndex
+    ) {
+      return;
+    }
+    const moving = timeline[fromIndex];
+    if (!moving || moving.status !== 'pending') return;
+
+    const next = [...timeline];
+    next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moving);
+    timeline = next;
+    persistState();
+  }
+
+  function handleValidateExpert(): void {
+    if (!readyToValidate) return;
+
+    const evaluation = evaluateExpertTimeline(timeline, puzzle.queue);
+    timeline = evaluation.sortedTimeline;
+    results = evaluation.results;
+    completed = true;
+    points = computeScorePoints('expert', evaluation.correctCount, puzzle.queue.length).totalPoints;
+    stats = recordCompletedGame(
+      puzzle.dateString,
+      evaluation.correctCount,
+      puzzle.queue.length,
+      points,
+    );
+    lastPlacedId = null;
+    feedbackCounter += 1;
+    feedback = {
+      ok: evaluation.correctCount >= Math.ceil(puzzle.queue.length / 2),
+      text: `${evaluation.correctCount}/${puzzle.queue.length} · +${points} pts`,
+      key: feedbackCounter,
+    };
+
+    persistState();
+    setTimeout(() => {
+      showResultModal = true;
+    }, 850);
+  }
+</script>
+
+<div class="lpq-shell" data-game="timeliner">
+  <GameHeader
+    gameId="timeliner"
+    puzzleNumber={puzzle.puzzleNumber}
+    subtitle={puzzle.bucket.label}
+    {theme}
+    {onGoHome}
+    {onToggleTheme}
+    onOpenHelp={() => (showHelpModal = true)}
+    onOpenStats={() => (showResultModal = true)}
+  />
+
+  <div class="app-shell">
+    <ActiveCard
+      {mode}
+      {modeLocked}
+      {currentEvent}
+      currentStep={currentIndex}
+      totalSteps={puzzle.queue.length}
+      {results}
+      {points}
+      {readyToValidate}
+      {completed}
+      {countdown}
+      {nextDayReady}
+      {isDragging}
+      {feedback}
+      onSelectMode={handleSelectMode}
+      onValidateExpert={handleValidateExpert}
+      onDragStart={() => (isDragging = true)}
+      onDragEnd={() => (isDragging = false)}
+      onOpenSummary={() => (showResultModal = true)}
+      onPlayNextDay={handlePlayNextDay}
+    />
+
+    <main>
+      <Timeline
+        {timeline}
+        canInsert={currentEvent !== null}
+        canReorder={mode === 'expert' && !completed}
+        {isDragging}
+        {lastPlacedId}
+        onInsertAt={handleInsertAt}
+        onMoveCard={handleMoveCard}
+      />
+    </main>
+  </div>
+
+  <AppFooter
+    contextLabel="Timeliner"
+    contactText="Signaler un bug ou suggérer un événement"
+    onOpenContact={() => onOpenContact('timeliner')}
+  />
+
+  <ResultModal
+    open={showResultModal}
+    {completed}
+    {mode}
+    {points}
+    {puzzle}
+    {results}
+    {stats}
+    {countdown}
+    {nextDayReady}
+    onPlayNextDay={handlePlayNextDay}
+    onClose={() => (showResultModal = false)}
+    {onNavigateGame}
+    {onGoHome}
+  />
+
+  <HelpModal open={showHelpModal} onClose={() => (showHelpModal = false)} />
+</div>

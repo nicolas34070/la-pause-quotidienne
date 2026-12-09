@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>La pause quotidienne — 4 mini-jeux quotidiens de culture et d'intuition</title>
+    <meta
+      name="description"
+      content="La pause quotidienne rassemble 4 mini-jeux quotidiens gratuits en français : Calibre, Fourchette, Méridien et Timeliner. Quelques minutes par jour pour tester votre intuition."
+    />
+    <meta name="theme-color" content="#f6f3ec" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- __CANONICAL__ -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:site_name" content="La pause quotidienne" />
+    <meta property="og:title" content="La pause quotidienne — 4 mini-jeux quotidiens" />
+    <meta
+      property="og:description"
+      content="Calibre, Fourchette, Méridien et Timeliner : 4 défis quotidiens rapides, gratuits et sans compte."
+    />
+    <!-- __OG_URL__ -->
+    <meta property="og:image" content="__OG_IMAGE__" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="La pause quotidienne — 4 mini-jeux quotidiens" />
+    <meta
+      name="twitter:description"
+      content="Calibre, Fourchette, Méridien et Timeliner : 4 défis quotidiens rapides, gratuits et sans compte."
+    />
+    <meta name="twitter:image" content="__OG_IMAGE__" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap"
+      rel="stylesheet"
+    />
+
+    <script>
+      (function () {
+        try {
+          var saved =
+            localStorage.getItem('lpq:theme:v1') ||
+            localStorage.getItem('calibre_theme_v1') ||
+            localStorage.getItem('fourchette:theme:v1') ||
+            localStorage.getItem('meridien:theme:v1') ||
+            localStorage.getItem('timeliner:theme:v1');
+          var prefersDark =
+            window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var theme = saved === 'dark' || saved === 'light' ? saved : prefersDark ? 'dark' : 'light';
+          document.documentElement.setAttribute('data-theme', theme);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute('content', theme === 'dark' ? '#131210' : '#f6f3ec');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,427 @@
+/* ==========================================================================
+   La pause quotidienne — Unified Editorial Design System
+   Shared across the Hub and all 4 daily games (Calibre, Fourchette, Méridien, Timeliner)
+   ========================================================================== */
+
+:root {
+  /* Core surfaces */
+  --bg: #f6f3ec;
+  --bg-paper: #f6f3ec;
+  --bg-paper-end: #efeae0;
+  --bg-subtle: #ede8dc;
+  --bg-elevated: #fffdf9;
+  --bg-card: #fffdf9;
+  --bg-card-tinted: #faf7f1;
+  --surface: #fffdf9;
+  --surface-hover: #f7f3ea;
+  --dock-bg: rgba(246, 243, 236, 0.94);
+
+  /* Ink */
+  --ink: #191714;
+  --ink-secondary: #4e4942;
+  --ink-muted: #6f6960;
+  --ink-faint: #8a8379;
+
+  /* Borders */
+  --border: #ddd6c7;
+  --border-strong: #c2b9a7;
+
+  /* Primary Accent (Hub default — warm vermilion) */
+  --accent: #c2410c;
+  --accent-hover: #a63608;
+  --accent-soft: rgba(194, 65, 12, 0.11);
+  --accent-ring: rgba(194, 65, 12, 0.32);
+  --accent-ink: #fffdf9;
+  --brand-accent: #c2410c;
+
+  /* Semantic: Positive / Good */
+  --good: #15803d;
+  --good-bg: rgba(21, 128, 61, 0.1);
+  --good-border: rgba(21, 128, 61, 0.34);
+  --hit: #15803d;
+  --hit-bg: #ecfdf3;
+  --hit-border: #bbf7d0;
+  --ok: #15803d;
+  --ok-bg: #ecfdf3;
+  --ok-border: #bbf7d0;
+  --success: #15803d;
+  --success-soft: rgba(21, 128, 61, 0.12);
+
+  /* Semantic: Negative / Error */
+  --bad: #b91c1c;
+  --bad-bg: rgba(185, 28, 28, 0.09);
+  --bad-border: rgba(185, 28, 28, 0.34);
+  --miss: #b91c1c;
+  --miss-bg: #fef2f2;
+  --miss-border: #fecaca;
+  --err: #b91c1c;
+  --err-bg: #fef2f2;
+  --err-border: #fecaca;
+  --danger: #b91c1c;
+  --danger-soft: rgba(185, 28, 28, 0.11);
+
+  /* Semantic: Reference / Anchor / Warn */
+  --warn: #b45309;
+  --warn-bg: #fffbeb;
+  --ref: #94661f;
+  --ref-bg: #faf2e2;
+  --ref-border: #e3cca0;
+  --ref-grad: rgba(250, 242, 226, 0.65);
+  --anchor: #2b5b7a;
+  --anchor-bg: #e9e3d5;
+  --anchor-soft: rgba(43, 91, 122, 0.12);
+
+  /* Méridien map tokens */
+  --map-ocean: #eef3f5;
+  --map-land: #dad3c4;
+  --map-land-stroke: #b9ae9a;
+
+  /* Game signature colors (used on Hub cards & pills) */
+  --game-calibre: #c2410c;
+  --game-fourchette: #d97706;
+  --game-meridien: #256380;
+  --game-timeliner: #9f3a27;
+
+  /* Typography */
+  --font-serif: 'Newsreader', Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+
+  /* Radii & Shadows */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --shadow-xs: 0 1px 2px rgba(25, 23, 20, 0.04);
+  --shadow-sm: 0 2px 6px rgba(25, 23, 20, 0.05);
+  --shadow-md: 0 10px 26px rgba(25, 23, 20, 0.08);
+  --shadow-lg: 0 20px 50px rgba(25, 23, 20, 0.14);
+}
+
+:root[data-theme='dark'] {
+  --bg: #131210;
+  --bg-paper: #131210;
+  --bg-paper-end: #171512;
+  --bg-subtle: #201e1a;
+  --bg-elevated: #1c1a17;
+  --bg-card: #1c1a17;
+  --bg-card-tinted: #221f1b;
+  --surface: #1c1a17;
+  --surface-hover: #26231e;
+  --dock-bg: rgba(19, 18, 16, 0.94);
+
+  --ink: #f2ede4;
+  --ink-secondary: #c9c2b7;
+  --ink-muted: #9e968b;
+  --ink-faint: #787168;
+
+  --border: #312d27;
+  --border-strong: #49433a;
+
+  --accent: #ea6633;
+  --accent-hover: #f27a4b;
+  --accent-soft: rgba(234, 102, 51, 0.16);
+  --accent-ring: rgba(234, 102, 51, 0.36);
+  --accent-ink: #131210;
+  --brand-accent: #ea6633;
+
+  --good: #4ade80;
+  --good-bg: rgba(74, 222, 128, 0.12);
+  --good-border: rgba(74, 222, 128, 0.34);
+  --hit: #4ade80;
+  --hit-bg: rgba(74, 222, 128, 0.12);
+  --hit-border: rgba(74, 222, 128, 0.32);
+  --ok: #4ade80;
+  --ok-bg: rgba(74, 222, 128, 0.12);
+  --ok-border: rgba(74, 222, 128, 0.32);
+  --success: #4ade80;
+  --success-soft: rgba(74, 222, 128, 0.14);
+
+  --bad: #f87171;
+  --bad-bg: rgba(248, 113, 113, 0.13);
+  --bad-border: rgba(248, 113, 113, 0.35);
+  --miss: #f87171;
+  --miss-bg: rgba(248, 113, 113, 0.13);
+  --miss-border: rgba(248, 113, 113, 0.34);
+  --err: #f87171;
+  --err-bg: rgba(248, 113, 113, 0.13);
+  --err-border: rgba(248, 113, 113, 0.34);
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.14);
+
+  --warn: #fbbf24;
+  --warn-bg: rgba(251, 191, 36, 0.12);
+  --ref: #e0b36a;
+  --ref-bg: rgba(224, 179, 106, 0.13);
+  --ref-border: rgba(224, 179, 106, 0.32);
+  --ref-grad: rgba(224, 179, 106, 0.12);
+  --anchor: #63a4c7;
+  --anchor-bg: #27241f;
+  --anchor-soft: rgba(99, 164, 199, 0.16);
+
+  --map-ocean: #14222c;
+  --map-land: #283640;
+  --map-land-stroke: #3c505e;
+
+  --game-calibre: #ea6633;
+  --game-fourchette: #f59e0b;
+  --game-meridien: #4ca3c9;
+  --game-timeliner: #e06349;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.32);
+  --shadow-md: 0 12px 28px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 22px 54px rgba(0, 0, 0, 0.56);
+}
+
+/* Subtle per-game accent overrides (preserving unified paper, ink, borders & typography) */
+[data-game='calibre'] {
+  --accent: var(--game-calibre);
+  --accent-soft: color-mix(in srgb, var(--game-calibre) 12%, transparent);
+}
+
+[data-game='fourchette'] {
+  --accent: var(--game-fourchette);
+  --accent-hover: #b45309;
+  --accent-soft: color-mix(in srgb, var(--game-fourchette) 13%, transparent);
+  --accent-ring: color-mix(in srgb, var(--game-fourchette) 34%, transparent);
+}
+
+[data-game='meridien'] {
+  --accent: var(--game-meridien);
+  --accent-soft: color-mix(in srgb, var(--game-meridien) 13%, transparent);
+}
+
+[data-game='timeliner'] {
+  --brand-accent: var(--game-timeliner);
+  --accent: var(--ink);
+  --accent-hover: var(--ink-secondary);
+  --accent-ink: var(--bg);
+}
+
+/* ==========================================================================
+   Global Reset & Base
+   ========================================================================== */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+}
+
+kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35em;
+  padding: 0.08rem 0.34rem;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--bg-elevated);
+  font-family: var(--font-mono);
+  font-size: 0.75em;
+  line-height: 1.2;
+}
+
+/* ==========================================================================
+   Unified Page Shell, Header & Footer
+   ========================================================================== */
+.lpq-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.lpq-main {
+  flex: 1;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 20px 18px 40px;
+}
+
+.lpq-main.narrow {
+  max-width: 740px;
+}
+
+.lpq-main.wide {
+  max-width: 1080px;
+}
+
+/* Unified Icon Buttons & Action Buttons */
+.lpq-icon-btn,
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--ink);
+  font-size: 0.92rem;
+  font-weight: 600;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+}
+
+.lpq-icon-btn:hover,
+.icon-btn:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+.lpq-icon-btn:focus-visible,
+.icon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.92rem;
+  font-weight: 600;
+  transition: opacity 140ms ease, transform 120ms ease;
+}
+
+.primary-btn:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.primary-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.primary-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.secondary-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--ink-muted);
+}
+
+/* Unified Modal Backdrop & Card */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(19, 18, 16, 0.58);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal-card,
+.modal {
+  width: 100%;
+  max-width: 540px;
+  max-height: min(90vh, 840px);
+  overflow-y: auto;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 22px 24px 24px;
+  color: var(--ink);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.38rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 1.05rem;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.modal-close:hover {
+  background: var(--bg-subtle);
+  color: var(--ink);
+}
+
+@media (max-width: 560px) {
+  .lpq-main {
+    padding: 14px 12px 32px;
+  }
+
+  .modal-card,
+  .modal {
+    padding: 18px 16px 20px;
+    border-radius: var(--radius-md);
+  }
+}
