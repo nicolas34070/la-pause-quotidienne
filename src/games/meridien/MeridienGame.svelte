@@ -231,12 +231,18 @@
         {#if isExpert}
           <span class="expert-chip">⚡ Expert ×2</span>
         {/if}
-        <span class="meridien-hud" title="Progression et vies">
-          <span>{gameState.records.length}/{CARDS_PER_DAY}</span>
+        <span
+          class="meridien-hud"
+          title="Vies restantes : {gameState.livesRemaining}/{MAX_LIVES}"
+          aria-label="Vies restantes : {gameState.livesRemaining} sur {MAX_LIVES}"
+        >
+          <span class="hud-progress">{gameState.records.length}/{CARDS_PER_DAY}</span>
           <span class="hud-sep" aria-hidden="true">·</span>
-          <span class="hud-lives">
+          <span class="hud-lives" aria-hidden="true">
             {#each Array.from({ length: MAX_LIVES }) as _, i}
-              <span class="life-dot" class:lost={i >= gameState.livesRemaining}></span>
+              <span class="life-heart" class:lost={i >= gameState.livesRemaining}>
+                {i < gameState.livesRemaining ? '❤️' : '🖤'}
+              </span>
             {/each}
           </span>
         </span>
@@ -279,7 +285,20 @@
                 <span class="candidate-eyebrow">
                   Lieu à placer · {gameState.records.length + 1}/{CARDS_PER_DAY}
                 </span>
-                <span class="continent-tag">{currentPlace.continent}</span>
+                <span class="candidate-right-meta">
+                  <span
+                    class="inline-lives"
+                    title="Vies restantes : {gameState.livesRemaining}/{MAX_LIVES}"
+                    aria-label="Vies restantes : {gameState.livesRemaining} sur {MAX_LIVES}"
+                  >
+                    {#each Array.from({ length: MAX_LIVES }) as _, i}
+                      <span class="life-heart" class:lost={i >= gameState.livesRemaining}>
+                        {i < gameState.livesRemaining ? '❤️' : '🖤'}
+                      </span>
+                    {/each}
+                  </span>
+                  <span class="continent-tag">{currentPlace.continent}</span>
+                </span>
               </div>
               <h2 class="candidate-name">{currentPlace.name}</h2>
               <p class="candidate-country">{currentPlace.country}</p>
@@ -418,21 +437,39 @@
     opacity: 0.45;
   }
 
-  .hud-lives {
+  .hud-lives,
+  .inline-lives {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
   }
 
-  .life-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 999px;
-    background: var(--accent);
+  .candidate-right-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
   }
 
-  .life-dot.lost {
-    background: var(--border-strong);
-    opacity: 0.45;
+  .life-heart {
+    font-size: 0.85rem;
+    line-height: 1;
+    transition: opacity 180ms ease, transform 180ms ease;
+  }
+
+  .life-heart.lost {
+    opacity: 0.35;
+    filter: grayscale(1);
+  }
+
+  @media (max-width: 640px) {
+    .expert-chip,
+    .hud-progress,
+    .hud-sep {
+      display: none;
+    }
+
+    .meridien-hud {
+      padding: 4px 7px;
+    }
   }
 </style>

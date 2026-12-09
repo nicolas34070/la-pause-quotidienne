@@ -266,7 +266,11 @@
     }
 
     .header-extra {
-      display: none;
+      gap: 4px;
+    }
+
+    .header-right {
+      gap: 6px;
     }
   }
 </style>

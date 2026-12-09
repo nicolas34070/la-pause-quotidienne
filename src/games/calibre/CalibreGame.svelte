@@ -143,9 +143,15 @@
         {#if game.mode === 'expert'}
           <span class="expert-chip">⚡ Expert ×2</span>
         {/if}
-        <span class="calibre-lives" title="Vies restantes">
+        <span
+          class="calibre-lives"
+          title="Vies restantes : {game.livesRemaining}/{game.maxLives}"
+          aria-label="Vies restantes : {game.livesRemaining} sur {game.maxLives}"
+        >
           {#each Array.from({ length: game.maxLives }) as _, i}
-            <span class="life-dot" class:lost={i >= game.livesRemaining}></span>
+            <span class="life-heart" class:lost={i >= game.livesRemaining}>
+              {i < game.livesRemaining ? '❤️' : '🖤'}
+            </span>
           {/each}
         </span>
       {/if}
@@ -232,23 +238,27 @@
   .calibre-lives {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 5px 9px;
+    gap: 2px;
+    padding: 4px 8px;
     border-radius: 999px;
     background: var(--bg-subtle);
     border: 1px solid var(--border);
   }
 
-  .life-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 999px;
-    background: var(--accent);
-    transition: opacity 180ms ease, background-color 180ms ease;
+  .life-heart {
+    font-size: 0.85rem;
+    line-height: 1;
+    transition: opacity 180ms ease;
   }
 
-  .life-dot.lost {
-    background: var(--border-strong);
-    opacity: 0.45;
+  .life-heart.lost {
+    opacity: 0.35;
+    filter: grayscale(1);
+  }
+
+  @media (max-width: 640px) {
+    .expert-chip {
+      display: none;
+    }
   }
 </style>
