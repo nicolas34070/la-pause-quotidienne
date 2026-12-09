@@ -29,6 +29,7 @@
   import ModeSelector, { type DifficultyMode } from '../../components/ModeSelector.svelte';
   import type { GameId } from '../../lib/games';
   import type { ThemeMode } from '../../lib/theme';
+  import { syncTodayScoresToServer } from '../../lib/dailySummary';
 
   interface Props {
     theme: ThemeMode;
@@ -169,10 +170,13 @@
         showResultModal = true;
       }, 750);
     } else {
-      points = correctCount * 100;
+      points = correctCount * 15;
     }
 
     persistState();
+    if (completed) {
+      void syncTodayScoresToServer(puzzle.dateString);
+    }
   }
 
   function handleMoveCard(fromIndex: number, toIndex: number): void {
@@ -219,6 +223,7 @@
     };
 
     persistState();
+    void syncTodayScoresToServer(puzzle.dateString);
     setTimeout(() => {
       showResultModal = true;
     }, 850);
@@ -249,20 +254,20 @@
       puzzleNumber={puzzle.puzzleNumber}
       classic={{
         subtitle: 'Placez les 6 événements un par un avec révélation immédiate.',
-        pointsLabel: 'Max 700 pts',
+        pointsLabel: 'Max 100 pts',
         bullets: [
           'Chaque date est révélée dès le placement',
-          '100 pts par carte bien placée',
-          'Bonus sans-faute : +100 pts (max 700 pts)',
+          '15 pts par carte bien placée',
+          'Bonus sans-faute : +10 pts (max 100 pts)',
         ],
       }}
       expert={{
         subtitle: 'Placez les 6 cartes à l’aveugle puis validez la frise.',
-        pointsLabel: '×2 · Max 1 500 pts',
+        pointsLabel: '×2 · Max 200 pts',
         bullets: [
           'Aucune date révélée avant la validation finale',
           'Réorganisation libre de vos cartes avant de valider',
-          'Points doublés : 200 pts/carte (+300 pts sans-faute)',
+          'Points doublés : 30 pts/carte (+20 pts sans-faute)',
         ],
       }}
       onSelect={handleChooseInitialMode}

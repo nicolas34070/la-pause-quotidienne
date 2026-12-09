@@ -103,7 +103,7 @@ export function computeScore(
 } {
   const correctCount = records.filter((r) => r.isCorrect).length;
   const isPerfect = records.length === CARDS_PER_DAY && correctCount === CARDS_PER_DAY;
-  const basePoints = correctCount + (isPerfect ? 2 : 0);
+  const basePoints = correctCount * 11 + (isPerfect ? 12 : 0);
   const points = mode === 'expert' ? basePoints * 2 : basePoints;
   return {
     correctCount,

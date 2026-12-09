@@ -2,9 +2,13 @@
   import { onMount, type Component } from 'svelte';
   import HubPage from './components/HubPage.svelte';
   import ContactModal from './components/ContactModal.svelte';
+  import LeaderboardModal from './components/LeaderboardModal.svelte';
+  import ProfileModal from './components/ProfileModal.svelte';
   import { getGameMeta, type GameId } from './lib/games';
   import { parseRoute, pushRoute, type AppRoute } from './lib/router';
   import { applyGlobalTheme, loadGlobalTheme, type ThemeMode } from './lib/theme';
+  import { loadLocalProfile, refreshProfile, type PlayerProfile } from './lib/leaderboard';
+  import { syncTodayScoresToServer } from './lib/dailySummary';
 
   interface GameComponentProps {
     theme: ThemeMode;
@@ -18,10 +22,13 @@
     typeof window !== 'undefined' ? parseRoute(window.location.pathname) : 'hub',
   );
   let theme = $state<ThemeMode>(loadGlobalTheme());
+  let profile = $state<PlayerProfile | null>(loadLocalProfile());
+
   let showContact = $state(false);
   let contactGame = $state<GameId | 'general'>('general');
+  let showLeaderboard = $state(false);
+  let showProfile = $state(false);
 
-  // Dynamic lazy loaders so each game's dataset JSON is only fetched when played
   let loadedGame = $state<{ id: GameId; component: Component<GameComponentProps> } | null>(null);
   let loadError = $state<string | null>(null);
 
@@ -77,6 +84,14 @@
       route = parseRoute(window.location.pathname);
     };
     window.addEventListener('popstate', onPopState);
+
+    if (profile) {
+      void refreshProfile(profile.playerId).then((res) => {
+        if (res.ok) profile = res.profile;
+      });
+      void syncTodayScoresToServer();
+    }
+
     return () => window.removeEventListener('popstate', onPopState);
   });
 
@@ -103,8 +118,11 @@
 {#if route === 'hub'}
   <HubPage
     {theme}
+    {profile}
     onToggleTheme={handleToggleTheme}
     onSelectGame={handleNavigateGame}
+    onOpenLeaderboard={() => (showLeaderboard = true)}
+    onOpenProfile={() => (showProfile = true)}
     onOpenContact={() => handleOpenContact('general')}
   />
 {:else if loadError}
@@ -135,6 +153,23 @@
     </main>
   </div>
 {/if}
+
+<LeaderboardModal
+  open={showLeaderboard}
+  {profile}
+  onOpenProfile={() => {
+    showLeaderboard = false;
+    showProfile = true;
+  }}
+  onClose={() => (showLeaderboard = false)}
+/>
+
+<ProfileModal
+  open={showProfile}
+  {profile}
+  onProfileChange={(next) => (profile = next)}
+  onClose={() => (showProfile = false)}
+/>
 
 <ContactModal
   open={showContact}

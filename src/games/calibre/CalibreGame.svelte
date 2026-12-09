@@ -20,6 +20,7 @@
   import type { GameState, PlayerStats } from './engine/types';
   import type { GameId } from '../../lib/games';
   import type { ThemeMode } from '../../lib/theme';
+  import { syncTodayScoresToServer } from '../../lib/dailySummary';
 
   interface Props {
     theme: ThemeMode;
@@ -69,6 +70,7 @@
 
     if (next.status !== 'playing') {
       stats = recordCompletedGame(stats, next);
+      void syncTodayScoresToServer(dateKey);
       setTimeout(() => {
         showResult = true;
       }, 520);
@@ -156,20 +158,20 @@
       puzzleNumber={challenge.dayNumber}
       classic={{
         subtitle: 'Idéal pour découvrir la grandeur du jour.',
-        pointsLabel: 'Max 800 pts',
+        pointsLabel: 'Max 100 pts',
         bullets: [
           '3 vies pour placer les 7 cartes',
           'Valeur exacte révélée sur chaque carte posée',
-          '100 pts par carte (+100 pts sans-faute)',
+          'Jusqu’à 100 pts (dont +10 pts sans-faute)',
         ],
       }}
       expert={{
         subtitle: 'Raisonnez purement en ordres de grandeur relatifs.',
-        pointsLabel: '×2 · Max 1 600 pts',
+        pointsLabel: '×2 · Max 200 pts',
         bullets: [
           'Valeurs masquées sur les cartes posées jusqu’à la fin',
           '2 vies seulement (1 erreur tolérée)',
-          'Points doublés : 200 pts/carte (+200 pts sans-faute)',
+          'Points doublés : jusqu’à 200 pts',
         ],
       }}
       onSelect={handleSelectMode}

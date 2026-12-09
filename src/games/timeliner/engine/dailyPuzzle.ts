@@ -225,10 +225,10 @@ export function computeScorePoints(
   correctCount: number,
   totalCards: number,
 ): ScoreBreakdown {
-  const pointsPerCard = mode === 'expert' ? 200 : 100;
+  const pointsPerCard = mode === 'expert' ? 30 : 15;
   const basePoints = correctCount * pointsPerCard;
   const isPerfect = totalCards > 0 && correctCount === totalCards;
-  const perfectBonus = isPerfect ? (mode === 'expert' ? 300 : 100) : 0;
+  const perfectBonus = isPerfect ? (mode === 'expert' ? 20 : 10) : 0;
   return {
     basePoints,
     perfectBonus,

@@ -183,8 +183,8 @@ export function computeProportionalScale(
 export function computePoints(state: GameState): number {
   const correct = getScore(state);
   const isPerfect = state.status === 'won' && correct === DECK_SIZE;
-  const mult = state.mode === 'expert' ? 2 : 1;
-  return (correct * 100 + (isPerfect ? 100 : 0)) * mult;
+  const base = Math.round((correct / DECK_SIZE) * 90) + (isPerfect ? 10 : 0);
+  return state.mode === 'expert' ? base * 2 : base;
 }
 
 /**

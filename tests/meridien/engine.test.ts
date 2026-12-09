@@ -100,7 +100,8 @@ describe('Mécanique de placement, score et partage', () => {
     const score = computeScore(perfectRecords);
     expect(score.correctCount).toBe(8);
     expect(score.isPerfect).toBe(true);
-    expect(score.points).toBe(10);
+    expect(score.points).toBe(100);
+    expect(computeScore(perfectRecords, 'expert').points).toBe(200);
   });
 
   it('génère des faits surprenants et un texte de partage sans spoiler les villes', () => {

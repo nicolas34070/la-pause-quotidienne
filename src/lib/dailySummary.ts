@@ -1,4 +1,5 @@
-import type { GameId } from './games';
+import { GAMES, type GameId } from './games';
+import { submitScore } from './leaderboard';
 import { getLocalDateKey } from '../games/calibre/engine/date';
 import { loadPlayerStats as loadCalibreStats, loadSavedGame as loadCalibreGame } from '../games/calibre/engine/storage';
 import { loadDailyProgress as loadFourchetteGame, loadPlayerStats as loadFourchetteStats } from '../games/fourchette/engine/storage';
@@ -14,6 +15,8 @@ export interface GameDailySummary {
   status: DailyGameStatus;
   scoreLabel: string | null;
   progressLabel: string | null;
+  points: number;
+  maxPoints: number;
   streak: number;
   perfect: boolean;
   isExpert: boolean;
@@ -34,61 +37,75 @@ export function formatTodayLabel(dateKey: string = getLocalDateKey()): string {
   return raw.charAt(0).toUpperCase() + raw.slice(1);
 }
 
-export function getDailySummaries(dateKey: string = getLocalDateKey()): Record<GameId, GameDailySummary> {
-  // 1. Calibre
+export function getDailySummaries(
+  dateKey: string = getLocalDateKey(),
+): Record<GameId, GameDailySummary> {
+  // 1. Calibre (7 cards -> 100 pts classic / 200 pts expert)
   const calibreSaved = loadCalibreGame(dateKey);
   const calibreStats = loadCalibreStats();
+  const calibreExpert = calibreSaved?.mode === 'expert';
   let calibreStatus: DailyGameStatus = 'todo';
   let calibreScore: string | null = null;
   let calibreProgress: string | null = null;
+  let calibrePoints = 0;
   let calibrePerfect = false;
 
   if (calibreSaved) {
     if (calibreSaved.status !== 'playing') {
       calibreStatus = 'done';
-      const s = calibreSaved.results.filter((r) => r === 'correct').length;
-      calibreScore = `${s}/7`;
-      calibrePerfect = s === 7;
+      const correct = calibreSaved.results.filter((r) => r === 'correct').length;
+      calibreScore = `${correct}/7`;
+      calibrePerfect = calibreSaved.status === 'won' && correct === 7;
+      const base = Math.round((correct / 7) * 90) + (calibrePerfect ? 10 : 0);
+      calibrePoints = calibreExpert ? base * 2 : base;
     } else if (calibreSaved.results.length > 0) {
       calibreStatus = 'in_progress';
       calibreProgress = `${calibreSaved.results.length}/7 cartes`;
     }
   }
 
-  // 2. Fourchette
+  // 2. Fourchette (5 questions -> 100 pts classic / 200 pts expert)
   const fourchetteSaved = loadFourchetteGame(dateKey);
   const fourchetteStats = loadFourchetteStats();
+  const fourchetteExpert = fourchetteSaved?.mode === 'expert';
+  const fourchetteMax = getMaxDailyScore(fourchetteExpert ? 'expert' : 'classic');
   let fourchetteStatus: DailyGameStatus = 'todo';
   let fourchetteScore: string | null = null;
   let fourchetteProgress: string | null = null;
+  let fourchettePoints = 0;
   let fourchettePerfect = false;
 
   if (fourchetteSaved) {
-    const fMode = fourchetteSaved.mode === 'expert' ? 'expert' : 'classic';
-    const fMax = getMaxDailyScore(fMode);
     if (fourchetteSaved.completed) {
       fourchetteStatus = 'done';
-      fourchetteScore = `${fourchetteSaved.totalScore}/${fMax}`;
-      fourchettePerfect = fourchetteSaved.totalScore >= fMax * 0.9;
+      fourchetteScore = `${fourchetteSaved.totalScore}/${fourchetteMax}`;
+      fourchettePoints = fourchetteSaved.totalScore;
+      fourchettePerfect = fourchetteSaved.totalScore >= fourchetteMax * 0.9;
     } else if (fourchetteSaved.results.length > 0) {
       fourchetteStatus = 'in_progress';
       fourchetteProgress = `${fourchetteSaved.results.length}/${QUESTIONS_PER_DAY} questions`;
     }
   }
 
-  // 3. Méridien
+  // 3. Méridien (8 places -> 100 pts classic / 200 pts expert)
   const meridienSaved = loadMeridienGame(dateKey);
   const meridienStats = loadMeridienStats();
+  const meridienExpert = meridienSaved?.mode === 'expert';
   let meridienStatus: DailyGameStatus = 'todo';
   let meridienScore: string | null = null;
   let meridienProgress: string | null = null;
+  let meridienPoints = 0;
   let meridienPerfect = false;
 
   if (meridienSaved) {
     if (meridienSaved.status !== 'playing') {
       meridienStatus = 'done';
-      const info = computeMeridienScore(meridienSaved.records);
+      const info = computeMeridienScore(
+        meridienSaved.records,
+        meridienExpert ? 'expert' : 'classic',
+      );
       meridienScore = `${info.correctCount}/${MERIDIEN_CARDS}`;
+      meridienPoints = info.points;
       meridienPerfect = info.isPerfect;
     } else if (meridienSaved.records.length > 0) {
       meridienStatus = 'in_progress';
@@ -96,12 +113,14 @@ export function getDailySummaries(dateKey: string = getLocalDateKey()): Record<G
     }
   }
 
-  // 4. Timeliner
+  // 4. Timeliner (6 cards -> 100 pts classic / 200 pts expert)
   const timelinerSaved = loadTimelinerGame(dateKey);
   const timelinerStats = loadTimelinerStats();
+  const timelinerExpert = timelinerSaved?.mode === 'expert';
   let timelinerStatus: DailyGameStatus = 'todo';
   let timelinerScore: string | null = null;
   let timelinerProgress: string | null = null;
+  let timelinerPoints = 0;
   let timelinerPerfect = false;
 
   if (timelinerSaved) {
@@ -111,6 +130,8 @@ export function getDailySummaries(dateKey: string = getLocalDateKey()): Record<G
       const total = timelinerSaved.results.length || 6;
       timelinerScore = `${correct}/${total}`;
       timelinerPerfect = correct === total;
+      const base = correct * 15 + (timelinerPerfect ? 10 : 0);
+      timelinerPoints = timelinerExpert ? base * 2 : base;
     } else if (timelinerSaved.currentIndex > 0) {
       timelinerStatus = 'in_progress';
       timelinerProgress = `${timelinerSaved.currentIndex}/6 cartes`;
@@ -123,36 +144,120 @@ export function getDailySummaries(dateKey: string = getLocalDateKey()): Record<G
       status: calibreStatus,
       scoreLabel: calibreScore,
       progressLabel: calibreProgress,
+      points: calibrePoints,
+      maxPoints: calibreExpert ? 200 : 100,
       streak: calibreStats.currentStreak,
       perfect: calibrePerfect,
-      isExpert: calibreSaved?.mode === 'expert',
+      isExpert: calibreExpert,
     },
     fourchette: {
       id: 'fourchette',
       status: fourchetteStatus,
       scoreLabel: fourchetteScore,
       progressLabel: fourchetteProgress,
+      points: fourchettePoints,
+      maxPoints: fourchetteMax,
       streak: fourchetteStats.currentStreak,
       perfect: fourchettePerfect,
-      isExpert: fourchetteSaved?.mode === 'expert',
+      isExpert: fourchetteExpert,
     },
     meridien: {
       id: 'meridien',
       status: meridienStatus,
       scoreLabel: meridienScore,
       progressLabel: meridienProgress,
+      points: meridienPoints,
+      maxPoints: meridienExpert ? 200 : 100,
       streak: meridienStats.currentStreak,
       perfect: meridienPerfect,
-      isExpert: meridienSaved?.mode === 'expert',
+      isExpert: meridienExpert,
     },
     timeliner: {
       id: 'timeliner',
       status: timelinerStatus,
       scoreLabel: timelinerScore,
       progressLabel: timelinerProgress,
+      points: timelinerPoints,
+      maxPoints: timelinerExpert ? 200 : 100,
       streak: timelinerStats.currentStreak,
       perfect: timelinerPerfect,
-      isExpert: timelinerSaved?.mode === 'expert',
+      isExpert: timelinerExpert,
     },
   };
+}
+
+export function getGlobalDailyTotals(dateKey: string = getLocalDateKey()): {
+  totalPoints: number;
+  maxPoints: number;
+  completedCount: number;
+  hasAnyExpert: boolean;
+} {
+  const summaries = getDailySummaries(dateKey);
+  let totalPoints = 0;
+  let maxPoints = 0;
+  let completedCount = 0;
+  let hasAnyExpert = false;
+
+  for (const g of GAMES) {
+    const s = summaries[g.id];
+    if (s.status === 'done') {
+      totalPoints += s.points;
+      completedCount += 1;
+    }
+    if (s.isExpert) hasAnyExpert = true;
+    maxPoints += s.maxPoints;
+  }
+
+  return { totalPoints, maxPoints, completedCount, hasAnyExpert };
+}
+
+export function buildGlobalShareText(
+  dateKey: string = getLocalDateKey(),
+  siteUrl?: string,
+): string {
+  const summaries = getDailySummaries(dateKey);
+  const totals = getGlobalDailyTotals(dateKey);
+  const parts = dateKey.split('-').map(Number);
+  const dateObj = new Date(parts[0] ?? 2026, (parts[1] ?? 1) - 1, parts[2] ?? 1);
+  const shortDate = new Intl.DateTimeFormat('fr-FR', {
+    day: 'numeric',
+    month: 'short',
+  }).format(dateObj);
+
+  const lines: string[] = [
+    `☕ La pause quotidienne · ${shortDate} — ${totals.totalPoints} pts (${totals.completedCount}/4)`,
+  ];
+
+  for (const g of GAMES) {
+    const s = summaries[g.id];
+    if (s.status === 'done') {
+      const tag = s.isExpert ? ' ⚡' : '';
+      lines.push(`• ${g.name}${tag} : ${s.points} pts (${s.scoreLabel})`);
+    } else {
+      lines.push(`• ${g.name} : —`);
+    }
+  }
+
+  const cleanUrl = siteUrl?.trim().replace(/\/+$/, '');
+  if (cleanUrl) lines.push(cleanUrl);
+  return lines.join('\n');
+}
+
+export async function syncTodayScoresToServer(
+  dateKey: string = getLocalDateKey(),
+): Promise<void> {
+  const summaries = getDailySummaries(dateKey);
+  for (const g of GAMES) {
+    const s = summaries[g.id];
+    if (s.status === 'done') {
+      await submitScore({
+        dateKey,
+        gameId: g.id,
+        mode: s.isExpert ? 'expert' : 'classic',
+        points: s.points,
+        rawScore: s.scoreLabel ?? '',
+        perfect: s.perfect,
+      });
+    }
+  }
 }

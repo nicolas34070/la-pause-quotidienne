@@ -92,17 +92,17 @@ describe('Utilitaires de date et génération du puzzle quotidien', () => {
   });
 
   it('calcule correctement les points Classique et Expert (avec bonus sans-faute)', () => {
-    expect(computeScorePoints('classic', 4, 6).totalPoints).toBe(400);
+    expect(computeScorePoints('classic', 4, 6).totalPoints).toBe(60);
     expect(computeScorePoints('classic', 6, 6)).toMatchObject({
-      basePoints: 600,
-      perfectBonus: 100,
-      totalPoints: 700,
+      basePoints: 90,
+      perfectBonus: 10,
+      totalPoints: 100,
     });
-    expect(computeScorePoints('expert', 4, 6).totalPoints).toBe(800);
+    expect(computeScorePoints('expert', 4, 6).totalPoints).toBe(120);
     expect(computeScorePoints('expert', 6, 6)).toMatchObject({
-      basePoints: 1200,
-      perfectBonus: 300,
-      totalPoints: 1500,
+      basePoints: 180,
+      perfectBonus: 20,
+      totalPoints: 200,
     });
   });
 

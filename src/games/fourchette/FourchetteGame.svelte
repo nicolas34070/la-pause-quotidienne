@@ -29,6 +29,7 @@
   } from './engine';
   import type { GameId } from '../../lib/games';
   import type { ThemeMode } from '../../lib/theme';
+  import { syncTodayScoresToServer } from '../../lib/dailySummary';
 
   interface Props {
     theme: ThemeMode;
@@ -139,6 +140,7 @@
 
     if (completed) {
       stats = recordCompletedGame(stats, nextProgress);
+      void syncTodayScoresToServer(dateKey);
     }
   }
 

@@ -1,26 +1,67 @@
 <script lang="ts">
   import { GAMES, type GameId } from '../lib/games';
-  import { formatTodayLabel, getDailySummaries } from '../lib/dailySummary';
+  import {
+    buildGlobalShareText,
+    formatTodayLabel,
+    getDailySummaries,
+    getGlobalDailyTotals,
+  } from '../lib/dailySummary';
+  import type { PlayerProfile } from '../lib/leaderboard';
   import type { ThemeMode } from '../lib/theme';
   import AppFooter from './AppFooter.svelte';
 
   interface Props {
     theme: ThemeMode;
+    profile: PlayerProfile | null;
     onToggleTheme: () => void;
     onSelectGame: (id: GameId) => void;
+    onOpenLeaderboard: () => void;
+    onOpenProfile: () => void;
     onOpenContact: () => void;
   }
 
-  let { theme, onToggleTheme, onSelectGame, onOpenContact }: Props = $props();
+  let {
+    theme,
+    profile,
+    onToggleTheme,
+    onSelectGame,
+    onOpenLeaderboard,
+    onOpenProfile,
+    onOpenContact,
+  }: Props = $props();
 
   const todayLabel = formatTodayLabel();
   const summaries = $derived(getDailySummaries());
-  const completedCount = $derived(
-    GAMES.filter((g) => summaries[g.id].status === 'done').length,
-  );
+  const totals = $derived(getGlobalDailyTotals());
+  const completedCount = $derived(totals.completedCount);
   const nextUnplayed = $derived(
     GAMES.find((g) => summaries[g.id].status !== 'done') ?? null,
   );
+
+  let copiedGlobal = $state(false);
+
+  async function handleShareGlobal(): Promise<void> {
+    const siteUrl =
+      (import.meta.env.VITE_SITE_URL as string | undefined)?.trim() ||
+      (typeof window !== 'undefined' ? window.location.origin : '');
+    const text = buildGlobalShareText(undefined, siteUrl);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    copiedGlobal = true;
+    setTimeout(() => {
+      copiedGlobal = false;
+    }, 2200);
+  }
 </script>
 
 <div class="lpq-shell">
@@ -37,9 +78,13 @@
       </div>
 
       <div class="topbar-right">
-        <span class="daily-pill" class:complete={completedCount === GAMES.length}>
-          {completedCount}/{GAMES.length} aujourd’hui
-        </span>
+        <button type="button" class="nav-pill" onclick={onOpenLeaderboard}>
+          🏆 <span class="pill-text">Classement</span>
+        </button>
+
+        <button type="button" class="nav-pill" onclick={onOpenProfile}>
+          👤 <span class="pill-text">{profile ? profile.pseudo : 'Pseudo'}</span>
+        </button>
 
         <button
           type="button"
@@ -68,11 +113,20 @@
       <p class="hero-date">{todayLabel}</p>
       <h1 class="hero-title">La pause quotidienne</h1>
       <p class="hero-lead">
-        Quatre défis courts de culture, d’intuition et de logique. Un nouveau tirage chaque matin,
-        100 % gratuit et sans compte.
+        Quatre défis courts de culture, d’intuition et de logique. 100 pts max en Classique,
+        200 pts en Expert par jeu.
       </p>
 
       <div class="progress-bar-wrap">
+        {#if completedCount > 0}
+          <div class="global-score-pill">
+            <span>Score du jour</span>
+            <strong>{totals.totalPoints} pts</strong>
+            <span class="score-sep">·</span>
+            <span>{completedCount}/{GAMES.length}</span>
+          </div>
+        {/if}
+
         <div class="progress-segments" aria-label="{completedCount} sur {GAMES.length} jeux terminés">
           {#each GAMES as g (g.id)}
             {@const st = summaries[g.id].status}
@@ -86,22 +140,30 @@
           {/each}
         </div>
 
-        {#if nextUnplayed}
-          <button
-            type="button"
-            class="primary-btn hero-cta"
-            onclick={() => onSelectGame(nextUnplayed.id)}
-          >
-            {completedCount === 0
-              ? `Commencer avec ${nextUnplayed.name}`
-              : `Continuer avec ${nextUnplayed.name}`}
-            <span aria-hidden="true">→</span>
-          </button>
-        {:else}
-          <span class="all-done-badge">
-            ✓ Bravo ! Vos 4 pauses du jour sont complètes
-          </span>
-        {/if}
+        <div class="hero-actions">
+          {#if nextUnplayed}
+            <button
+              type="button"
+              class="primary-btn hero-cta"
+              onclick={() => onSelectGame(nextUnplayed.id)}
+            >
+              {completedCount === 0
+                ? `Commencer avec ${nextUnplayed.name}`
+                : `Continuer avec ${nextUnplayed.name}`}
+              <span aria-hidden="true">→</span>
+            </button>
+          {:else}
+            <span class="all-done-badge">
+              ✓ Pause du jour complète !
+            </span>
+          {/if}
+
+          {#if completedCount > 0}
+            <button type="button" class="secondary-btn hero-cta" onclick={handleShareGlobal}>
+              {copiedGlobal ? '✓ Bilan copié !' : '📤 Partager mon score global'}
+            </button>
+          {/if}
+        </div>
       </div>
     </section>
 
@@ -159,7 +221,7 @@
                 class:progress={summary.status === 'in_progress'}
               >
                 {#if summary.status === 'done'}
-                  ✓ {summary.scoreLabel}
+                  ✓ {summary.points} pts
                 {:else if summary.status === 'in_progress'}
                   {summary.progressLabel}
                 {:else}
@@ -178,7 +240,7 @@
           <div class="card-foot">
             <span class="card-action">
               {#if summary.status === 'done'}
-                Revoir le bilan
+                Revoir le bilan ({summary.scoreLabel})
               {:else if summary.status === 'in_progress'}
                 Reprendre la partie
               {:else}
@@ -243,29 +305,32 @@
   .topbar-right {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
   }
 
-  .daily-pill {
-    font-family: var(--font-mono);
-    font-size: 0.76rem;
-    font-weight: 600;
-    padding: 5px 10px;
-    border-radius: 999px;
-    background: var(--bg-subtle);
+  .nav-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 36px;
+    padding: 0 11px;
+    border-radius: var(--radius-sm);
     border: 1px solid var(--border);
-    color: var(--ink-secondary);
+    background: var(--bg-elevated);
+    color: var(--ink);
+    font-size: 0.82rem;
+    font-weight: 600;
+    transition: background-color 140ms ease, border-color 140ms ease;
   }
 
-  .daily-pill.complete {
-    background: var(--good-bg);
-    border-color: var(--good-border);
-    color: var(--good);
+  .nav-pill:hover {
+    background: var(--surface-hover);
+    border-color: var(--border-strong);
   }
 
   .hero {
     text-align: center;
-    padding: 26px 8px 30px;
+    padding: 24px 8px 28px;
     max-width: 640px;
     margin: 0 auto;
   }
@@ -289,8 +354,8 @@
   }
 
   .hero-lead {
-    margin: 0 auto 22px;
-    font-size: 0.98rem;
+    margin: 0 auto 20px;
+    font-size: 0.96rem;
     line-height: 1.55;
     color: var(--ink-secondary);
     max-width: 520px;
@@ -300,7 +365,30 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 14px;
+    gap: 12px;
+  }
+
+  .global-score-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    font-size: 0.84rem;
+    color: var(--ink-secondary);
+    box-shadow: var(--shadow-xs);
+  }
+
+  .global-score-pill strong {
+    font-family: var(--font-mono);
+    font-size: 0.94rem;
+    color: var(--ink);
+  }
+
+  .score-sep {
+    opacity: 0.45;
   }
 
   .progress-segments {
@@ -326,8 +414,16 @@
     background: var(--seg-color);
   }
 
+  .hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+
   .hero-cta {
-    padding: 11px 20px;
+    padding: 10px 18px;
     border-radius: 999px;
   }
 
@@ -409,6 +505,8 @@
     display: flex;
     align-items: center;
     gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 
   .streak-pill {
@@ -501,6 +599,10 @@
 
     .hero {
       padding: 18px 4px 24px;
+    }
+
+    .pill-text {
+      display: none;
     }
   }
 </style>

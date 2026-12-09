@@ -30,6 +30,7 @@
   import ModeSelector, { type DifficultyMode } from '../../components/ModeSelector.svelte';
   import type { GameId } from '../../lib/games';
   import type { ThemeMode } from '../../lib/theme';
+  import { syncTodayScoresToServer } from '../../lib/dailySummary';
 
   interface Props {
     theme: ThemeMode;
@@ -171,6 +172,7 @@
 
     if (nextStatus !== 'playing') {
       stats = recordCompletedGame(stats, nextState);
+      void syncTodayScoresToServer(dateKey);
       showResults = true;
     }
   }
@@ -249,20 +251,20 @@
       editionContext={formattedDate}
       classic={{
         subtitle: 'Avec planisphère visuel et latitudes révélées.',
-        pointsLabel: 'Max 10 pts',
+        pointsLabel: 'Max 100 pts',
         bullets: [
           'Planisphère latitudinal affiché en direct',
           'Latitudes révélées sur chaque lieu posé',
-          '3 vies pour classer les 8 lieux (+2 pts sans-faute)',
+          '3 vies pour classer les 8 lieux (max 100 pts)',
         ],
       }}
       expert={{
         subtitle: 'Sans carte ni latitudes — pure intuition géographique.',
-        pointsLabel: '×2 · Max 20 pts',
+        pointsLabel: '×2 · Max 200 pts',
         bullets: [
           'Planisphère masqué pendant toute la partie',
           'Latitudes chiffrées masquées jusqu’à la fin',
-          '3 vies · Points doublés (max 20 pts sans-faute)',
+          '3 vies · Points doublés (max 200 pts)',
         ],
       }}
       onSelect={handleSelectMode}
