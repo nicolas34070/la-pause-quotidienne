@@ -115,6 +115,7 @@ export function calculatePotentialScore(
   const clampedMax = Math.max(minBound, Math.min(maxBound, orderedMax));
   const width = Math.max(0, clampedMax - clampedMin);
   const ratio = Math.min(1, Math.max(0, width / span));
+  if (ratio >= 1 - 1e-9) return 0;
   const raw = Math.round(MAX_POINTS_PER_QUESTION * Math.pow(1 - ratio, SCORE_EXPONENT));
   const base = Math.max(MIN_HIT_POINTS, Math.min(MAX_POINTS_PER_QUESTION, raw));
   return base * mult;

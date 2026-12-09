@@ -50,11 +50,13 @@
     Math.round(((maxVal - minVal) / Math.max(1e-9, question.maxBound - question.minBound)) * 100),
   );
   const riskLabel = $derived(
-    potentialScore >= maxPoints * 0.8
-      ? 'Audacieux'
-      : potentialScore >= maxPoints * 0.5
-        ? 'Équilibré'
-        : 'Prudent',
+    potentialScore === 0
+      ? 'Resserrez la fourchette'
+      : potentialScore >= maxPoints * 0.8
+        ? 'Audacieux'
+        : potentialScore >= maxPoints * 0.5
+          ? 'Équilibré'
+          : 'Prudent',
   );
   const revealed = $derived(result !== null);
 </script>
@@ -98,14 +100,18 @@
       {#if revealed && result}
         <span
           class="potential-score tabular"
-          class:hit={result.hit}
-          class:miss={!result.hit}
+          class:hit={result.hit && result.score > 0}
+          class:miss={!result.hit || result.score === 0}
         >
-          {result.hit ? `+${result.score}` : '0'}
+          {result.hit && result.score > 0 ? `+${result.score}` : '0'}
           <span class="pts-unit">pts</span>
         </span>
         <span class="tension-sub">
-          {result.hit ? 'Dans le mille !' : 'Hors fourchette'}
+          {!result.hit
+            ? 'Hors fourchette'
+            : result.score === 0
+              ? 'Échelle entière (0 pt)'
+              : 'Dans le mille !'}
         </span>
       {:else}
         <span class="potential-score tabular accent">

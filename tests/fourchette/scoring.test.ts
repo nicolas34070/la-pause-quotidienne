@@ -16,8 +16,12 @@ describe('calculatePotentialScore', () => {
     expect(calculatePotentialScore(42, 42, 0, 100)).toBe(MAX_POINTS_PER_QUESTION);
   });
 
-  it('returns the guaranteed minimum of 2 pts when covering the entire scale', () => {
-    expect(calculatePotentialScore(0, 100, 0, 100)).toBe(MIN_HIT_POINTS);
+  it('returns 0 pts when covering the entire scale (100%)', () => {
+    expect(calculatePotentialScore(0, 100, 0, 100)).toBe(0);
+  });
+
+  it('returns the guaranteed minimum of 2 pts when slightly narrowed below 100%', () => {
+    expect(calculatePotentialScore(1, 100, 0, 100)).toBe(MIN_HIT_POINTS);
   });
 
   it('matches Math.round(20 * (1 - width / span)^1.5) for representative widths', () => {
@@ -36,7 +40,7 @@ describe('calculatePotentialScore', () => {
     for (let width = 0; width <= 100; width += 5) {
       const score = calculatePotentialScore(0, width, 0, 100);
       expect(score).toBeLessThanOrEqual(prev);
-      expect(score).toBeGreaterThanOrEqual(MIN_HIT_POINTS);
+      expect(score).toBeGreaterThanOrEqual(width === 100 ? 0 : MIN_HIT_POINTS);
       prev = score;
     }
   });
@@ -97,7 +101,7 @@ describe('slider helpers & formatting', () => {
     const [min, max] = getInitialRange(0, 100, 1);
     expect(min).toBe(0);
     expect(max).toBe(100);
-    expect(calculatePotentialScore(min, max, 0, 100)).toBe(MIN_HIT_POINTS);
+    expect(calculatePotentialScore(min, max, 0, 100)).toBe(0);
 
     const [negMin, negMax] = getInitialRange(-200, 200, 10);
     expect(negMin).toBe(-200);
