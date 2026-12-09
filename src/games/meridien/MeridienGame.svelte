@@ -10,6 +10,7 @@
     formatLatitude,
     MAX_LIVES,
     type DailyGameState,
+    type GameMode,
   } from './engine/game';
   import type { Place } from './engine/schema';
   import {
@@ -26,6 +27,7 @@
   import ResultModal from './components/ResultModal.svelte';
   import GameHeader from '../../components/GameHeader.svelte';
   import AppFooter from '../../components/AppFooter.svelte';
+  import ModeSelector, { type DifficultyMode } from '../../components/ModeSelector.svelte';
   import type { GameId } from '../../lib/games';
   import type { ThemeMode } from '../../lib/theme';
 
@@ -47,50 +49,46 @@
   const formattedDate = formatFrenchDate(dateKey);
   const puzzle = getDailyPuzzle(dateKey, places);
 
-  function createInitialGameState(): DailyGameState {
+  function loadValidSaved(): DailyGameState | null {
     const saved = loadDailyGameState(dateKey);
-    if (saved) {
-      const validIds = saved.placedIds.filter((id) => placeById.has(id));
-      if (validIds.length > 0) {
-        return { ...saved, placedIds: validIds };
-      }
-    }
-    return {
-      dateKey,
-      placedIds: [puzzle.anchor.id],
-      records: [],
-      livesRemaining: MAX_LIVES,
-      status: 'playing',
-    };
+    if (!saved) return null;
+    const validIds = saved.placedIds.filter((id) => placeById.has(id));
+    if (validIds.length === 0) return null;
+    return { ...saved, placedIds: validIds };
   }
 
-  const initialGameState = createInitialGameState();
-  let gameState = $state<DailyGameState>(initialGameState);
+  const initialSaved = loadValidSaved();
+  let gameState = $state<DailyGameState | null>(initialSaved);
   let stats = $state<PlayerStats>(loadPlayerStats());
 
   let selectedSlot = $state(0);
   let hoveredPlaceId = $state<string | null>(null);
   let latestPlacedId = $state<string | null>(
-    initialGameState.records.length > 0
-      ? initialGameState.records[initialGameState.records.length - 1]!.placeId
+    initialSaved && initialSaved.records.length > 0
+      ? initialSaved.records[initialSaved.records.length - 1]!.placeId
       : puzzle.anchor.id,
   );
   let feedback = $state<{ isCorrect: boolean; place: Place } | null>(null);
 
   let showHelp = $state(false);
-  let showResults = $state(initialGameState.status !== 'playing');
+  let showResults = $state(initialSaved !== null && initialSaved.status !== 'playing');
+
+  const activeMode = $derived<GameMode>(gameState?.mode === 'expert' ? 'expert' : 'classic');
+  const isExpert = $derived(activeMode === 'expert');
 
   const placedPlaces = $derived(
-    gameState.placedIds
-      .map((id) => placeById.get(id))
-      .filter((p): p is Place => p !== undefined)
-      .sort((a, b) => b.lat - a.lat),
+    gameState
+      ? gameState.placedIds
+          .map((id) => placeById.get(id))
+          .filter((p): p is Place => p !== undefined)
+          .sort((a, b) => b.lat - a.lat)
+      : [],
   );
 
-  const isPlaying = $derived(gameState.status === 'playing');
+  const isPlaying = $derived(gameState?.status === 'playing');
 
   const currentPlace = $derived<Place | null>(
-    isPlaying ? (puzzle.queue[gameState.records.length] ?? null) : null,
+    gameState && isPlaying ? (puzzle.queue[gameState.records.length] ?? null) : null,
   );
 
   const maxSlotIndex = $derived(placedPlaces.length);
@@ -103,10 +101,14 @@
     return { northLat, southLat };
   });
 
-  const scoreInfo = $derived(computeScore(gameState.records));
+  const scoreInfo = $derived(
+    gameState ? computeScore(gameState.records, activeMode) : null,
+  );
 
   $effect(() => {
-    saveDailyGameState(gameState);
+    if (gameState) {
+      saveDailyGameState(gameState);
+    }
   });
 
   $effect(() => {
@@ -115,8 +117,22 @@
     }
   });
 
+  function handleSelectMode(mode: DifficultyMode): void {
+    const fresh: DailyGameState = {
+      dateKey,
+      mode,
+      placedIds: [puzzle.anchor.id],
+      records: [],
+      livesRemaining: MAX_LIVES,
+      status: 'playing',
+    };
+    gameState = fresh;
+    latestPlacedId = puzzle.anchor.id;
+    saveDailyGameState(fresh);
+  }
+
   function handlePlaceAt(slotIndex: number): void {
-    if (!isPlaying || !currentPlace) return;
+    if (!gameState || !isPlaying || !currentPlace) return;
 
     const evaluation = evaluatePlacement(placedPlaces, currentPlace, slotIndex);
     const nextRecords = [
@@ -141,6 +157,7 @@
 
     const nextState: DailyGameState = {
       dateKey,
+      mode: activeMode,
       placedIds: evaluation.nextPlaced.map((p) => p.id),
       records: nextRecords,
       livesRemaining: nextLives,
@@ -165,7 +182,7 @@
       return;
     }
 
-    if (showHelp || showResults || !isPlaying || !currentPlace) {
+    if (showHelp || showResults || !gameState || !isPlaying || !currentPlace) {
       return;
     }
 
@@ -208,101 +225,152 @@
     onOpenStats={() => (showResults = true)}
   >
     {#snippet extra()}
-      <span class="meridien-hud" title="Progression et vies">
-        <span>{gameState.records.length}/{CARDS_PER_DAY}</span>
-        <span class="hud-sep" aria-hidden="true">·</span>
-        <span class="hud-lives">
-          {#each Array.from({ length: MAX_LIVES }) as _, i}
-            <span class="life-dot" class:lost={i >= gameState.livesRemaining}></span>
-          {/each}
+      {#if gameState}
+        {#if isExpert}
+          <span class="expert-chip">⚡ Expert ×2</span>
+        {/if}
+        <span class="meridien-hud" title="Progression et vies">
+          <span>{gameState.records.length}/{CARDS_PER_DAY}</span>
+          <span class="hud-sep" aria-hidden="true">·</span>
+          <span class="hud-lives">
+            {#each Array.from({ length: MAX_LIVES }) as _, i}
+              <span class="life-dot" class:lost={i >= gameState.livesRemaining}></span>
+            {/each}
+          </span>
         </span>
-      </span>
+      {/if}
     {/snippet}
   </GameHeader>
 
-  <div class="app-shell">
-    <main class="workspace">
-      <div>
-        {#if isPlaying && currentPlace}
-          <section class="candidate-panel" aria-live="polite">
-            <div class="candidate-top">
-              <span class="candidate-eyebrow">
-                Lieu à placer · {gameState.records.length + 1}/{CARDS_PER_DAY}
-              </span>
-              <span class="continent-tag">{currentPlace.continent}</span>
-            </div>
-            <h2 class="candidate-name">{currentPlace.name}</h2>
-            <p class="candidate-country">{currentPlace.country}</p>
-            <div class="candidate-hint">
-              <span>Cliquez sur un créneau de l’axe Nord → Sud</span>
+  {#if !gameState}
+    <ModeSelector
+      gameId="meridien"
+      {puzzleNumber}
+      editionContext={formattedDate}
+      classic={{
+        subtitle: 'Avec planisphère visuel et latitudes révélées.',
+        pointsLabel: 'Max 10 pts',
+        bullets: [
+          'Planisphère latitudinal affiché en direct',
+          'Latitudes révélées sur chaque lieu posé',
+          '3 vies pour classer les 8 lieux (+2 pts sans-faute)',
+        ],
+      }}
+      expert={{
+        subtitle: 'Sans carte ni latitudes — pure intuition géographique.',
+        pointsLabel: '×2 · Max 20 pts',
+        bullets: [
+          'Planisphère masqué pendant toute la partie',
+          'Latitudes chiffrées masquées jusqu’à la fin',
+          '3 vies · Points doublés (max 20 pts sans-faute)',
+        ],
+      }}
+      onSelect={handleSelectMode}
+    />
+  {:else}
+    <div class="app-shell">
+      <main class="workspace" class:expert-solo={isExpert}>
+        <div>
+          {#if isPlaying && currentPlace}
+            <section class="candidate-panel" aria-live="polite">
+              <div class="candidate-top">
+                <span class="candidate-eyebrow">
+                  Lieu à placer · {gameState.records.length + 1}/{CARDS_PER_DAY}
+                </span>
+                <span class="continent-tag">{currentPlace.continent}</span>
+              </div>
+              <h2 class="candidate-name">{currentPlace.name}</h2>
+              <p class="candidate-country">{currentPlace.country}</p>
+              <div class="candidate-hint">
+                <span>Cliquez sur un créneau de l’axe Nord → Sud</span>
+                <span>
+                  Clavier : <kbd>↑</kbd><kbd>↓</kbd> ou <kbd>1</kbd>–<kbd>{maxSlotIndex + 1}</kbd> +
+                  <kbd>Entrée</kbd>
+                </span>
+              </div>
+            </section>
+          {:else if scoreInfo}
+            <section class="done-banner">
+              <div>
+                <h2>
+                  {gameState.status === 'won' ? 'Défi du jour terminé !' : 'Partie terminée'}
+                </h2>
+                <p>
+                  Score : <strong>{scoreInfo.correctCount}/{CARDS_PER_DAY}</strong> ·
+                  <strong>{scoreInfo.points} pts</strong>
+                  {#if scoreInfo.isPerfect}· Sans-faute ✨{/if}
+                </p>
+              </div>
+              <button type="button" class="share-btn" onclick={() => (showResults = true)}>
+                Voir le bilan & partager
+              </button>
+            </section>
+          {/if}
+
+          {#if feedback}
+            <div
+              class="feedback-banner"
+              class:correct={feedback.isCorrect}
+              class:wrong={!feedback.isCorrect}
+              role="status"
+              aria-live="polite"
+            >
               <span>
-                Clavier : <kbd>↑</kbd><kbd>↓</kbd> ou <kbd>1</kbd>–<kbd>{maxSlotIndex + 1}</kbd> +
-                <kbd>Entrée</kbd>
+                {#if feedback.isCorrect}
+                  <strong>Bien vu !</strong> {feedback.place.name} est au bon endroit.
+                {:else}
+                  <strong>Pas tout à fait.</strong> {feedback.place.name} a été replacé à sa vraie latitude.
+                {/if}
               </span>
-            </div>
-          </section>
-        {:else}
-          <section class="done-banner">
-            <div>
-              <h2>
-                {gameState.status === 'won' ? 'Défi du jour terminé !' : 'Partie terminée'}
-              </h2>
-              <p>
-                Score : <strong>{scoreInfo.correctCount}/{CARDS_PER_DAY}</strong>
-                {#if scoreInfo.isPerfect}· Sans-faute ✨{/if}
-              </p>
-            </div>
-            <button type="button" class="share-btn" onclick={() => (showResults = true)}>
-              Voir le bilan & partager
-            </button>
-          </section>
-        {/if}
-
-        {#if feedback}
-          <div
-            class="feedback-banner"
-            class:correct={feedback.isCorrect}
-            class:wrong={!feedback.isCorrect}
-            role="status"
-            aria-live="polite"
-          >
-            <span>
-              {#if feedback.isCorrect}
-                <strong>Bien vu !</strong> {feedback.place.name} est au bon endroit.
-              {:else}
-                <strong>Pas tout à fait.</strong> {feedback.place.name} a été replacé à sa vraie latitude.
+              {#if !isExpert || !isPlaying}
+                <span class="feedback-badge">{formatLatitude(feedback.place.lat)}</span>
               {/if}
-            </span>
-            <span class="feedback-badge">{formatLatitude(feedback.place.lat)}</span>
-          </div>
+            </div>
+          {/if}
+
+          <GameBoard
+            placed={placedPlaces}
+            anchorId={puzzle.anchor.id}
+            records={gameState.records}
+            {currentPlace}
+            {latestPlacedId}
+            {hoveredPlaceId}
+            {selectedSlot}
+            {isPlaying}
+            hideLatitudes={isExpert && isPlaying}
+            onSelectSlot={(idx) => (selectedSlot = idx)}
+            onPlaceAt={handlePlaceAt}
+            onHoverPlace={(id) => (hoveredPlaceId = id)}
+          />
+        </div>
+
+        {#if !isExpert}
+          <LatitudeMap
+            placed={placedPlaces}
+            anchorId={puzzle.anchor.id}
+            records={gameState.records}
+            {latestPlacedId}
+            {hoveredPlaceId}
+            {previewRange}
+            onHoverPlace={(id) => (hoveredPlaceId = id)}
+          />
         {/if}
+      </main>
+    </div>
 
-        <GameBoard
-          placed={placedPlaces}
-          anchorId={puzzle.anchor.id}
-          records={gameState.records}
-          {currentPlace}
-          {latestPlacedId}
-          {hoveredPlaceId}
-          {selectedSlot}
-          {isPlaying}
-          onSelectSlot={(idx) => (selectedSlot = idx)}
-          onPlaceAt={handlePlaceAt}
-          onHoverPlace={(id) => (hoveredPlaceId = id)}
-        />
-      </div>
-
-      <LatitudeMap
-        placed={placedPlaces}
-        anchorId={puzzle.anchor.id}
-        records={gameState.records}
-        {latestPlacedId}
-        {hoveredPlaceId}
-        {previewRange}
-        onHoverPlace={(id) => (hoveredPlaceId = id)}
-      />
-    </main>
-  </div>
+    <ResultModal
+      open={showResults}
+      {gameState}
+      allDailyPlaces={puzzle.allPlaces}
+      anchorId={puzzle.anchor.id}
+      {stats}
+      {puzzleNumber}
+      {formattedDate}
+      onClose={() => (showResults = false)}
+      {onNavigateGame}
+      {onGoHome}
+    />
+  {/if}
 
   <AppFooter
     contextLabel="Méridien"
@@ -311,22 +379,25 @@
   />
 
   <HelpModal open={showHelp} onClose={() => (showHelp = false)} />
-
-  <ResultModal
-    open={showResults}
-    {gameState}
-    allDailyPlaces={puzzle.allPlaces}
-    anchorId={puzzle.anchor.id}
-    {stats}
-    {puzzleNumber}
-    {formattedDate}
-    onClose={() => (showResults = false)}
-    {onNavigateGame}
-    {onGoHome}
-  />
 </div>
 
 <style>
+  .expert-chip {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+  }
+
+  .workspace.expert-solo {
+    grid-template-columns: minmax(0, 680px);
+    justify-content: center;
+  }
+
   .meridien-hud {
     display: inline-flex;
     align-items: center;

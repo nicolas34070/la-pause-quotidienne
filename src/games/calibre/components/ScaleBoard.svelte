@@ -12,6 +12,7 @@
   let { challenge, game, selectedSlot, onSelectSlot, onPlaceAtSlot }: Props = $props();
 
   const isPlaying = $derived(game.status === 'playing');
+  const hideValues = $derived(game.mode === 'expert' && isPlaying);
   const lastPlacedItem = $derived(
     game.lastEvent ? game.board.find((c) => c.item.id === game.lastEvent?.itemId) ?? null : null
   );
@@ -37,7 +38,14 @@
       {game.lastEvent.outcome === 'correct' ? 'Exact' : 'Replacé'}
     </span>
     <div>
-      <strong>{lastPlacedItem.item.label}</strong> ({lastPlacedItem.item.displayValue}) — {lastPlacedItem.item.sourceNote}
+      {#if hideValues}
+        <strong>{lastPlacedItem.item.label}</strong> —
+        {game.lastEvent.outcome === 'correct'
+          ? 'bien placé sur l’échelle ! (valeur révélée en fin de partie)'
+          : 'replacé à sa vraie position (valeur révélée en fin de partie)'}
+      {:else}
+        <strong>{lastPlacedItem.item.label}</strong> ({lastPlacedItem.item.displayValue}) — {lastPlacedItem.item.sourceNote}
+      {/if}
     </div>
   </div>
 {/if}
@@ -81,7 +89,13 @@
         <div class="card-subtitle">{placed.item.subtitle}</div>
       </div>
 
-      <div class="card-value">{placed.item.displayValue}</div>
+      <div class="card-value">
+        {#if hideValues && placed.outcome !== 'anchor'}
+          •••
+        {:else}
+          {placed.item.displayValue}
+        {/if}
+      </div>
     </article>
 
     {#if isPlaying}

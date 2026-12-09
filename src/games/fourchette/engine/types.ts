@@ -56,9 +56,12 @@ export interface QuestionResult {
   widthRatio: number;
 }
 
+export type GameMode = 'classic' | 'expert';
+
 export interface DailyProgress {
   dateKey: string;
   puzzleNumber: number;
+  mode?: GameMode;
   results: QuestionResult[];
   completed: boolean;
   totalScore: number;

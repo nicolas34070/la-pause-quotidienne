@@ -1,12 +1,13 @@
 <script lang="ts">
-  import { MAX_DAILY_SCORE, QUESTIONS_PER_DAY } from '../engine/scoring';
-  import type { QuestionResult } from '../engine/types';
+  import { getMaxDailyScore, QUESTIONS_PER_DAY } from '../engine/scoring';
+  import type { GameMode, QuestionResult } from '../engine/types';
 
   interface Props {
     totalQuestions?: number;
     currentIndex: number;
     results: readonly QuestionResult[];
     totalScore: number;
+    mode?: GameMode;
   }
 
   let {
@@ -14,8 +15,10 @@
     currentIndex,
     results,
     totalScore,
+    mode = 'classic',
   }: Props = $props();
 
+  const maxDailyScore = $derived(getMaxDailyScore(mode));
   const slots = $derived(Array.from({ length: totalQuestions }, (_, i) => i));
 </script>
 
@@ -54,7 +57,7 @@
   <div class="total-box" aria-live="polite">
     <span class="total-label">Score</span>
     <span class="total-value tabular">
-      <strong>{totalScore}</strong><span class="total-max">/{MAX_DAILY_SCORE}</span>
+      <strong>{totalScore}</strong><span class="total-max">/{maxDailyScore}</span>
     </span>
   </div>
 </section>

@@ -26,6 +26,7 @@
   import HelpModal from './components/HelpModal.svelte';
   import GameHeader from '../../components/GameHeader.svelte';
   import AppFooter from '../../components/AppFooter.svelte';
+  import ModeSelector, { type DifficultyMode } from '../../components/ModeSelector.svelte';
   import type { GameId } from '../../lib/games';
   import type { ThemeMode } from '../../lib/theme';
 
@@ -47,6 +48,7 @@
   const restoredTimeline =
     saved && saved.bucketId === puzzle.bucket.id ? hydrateTimeline(puzzle, saved) : null;
 
+  let modeChosen = $state<boolean>(Boolean(restoredTimeline && saved));
   let mode = $state<GameMode>(restoredTimeline && saved ? saved.mode : 'classic');
   let timeline = $state<PlacedCard[]>(
     restoredTimeline ?? [{ event: puzzle.referenceEvent, status: 'reference' }],
@@ -85,7 +87,8 @@
     window.location.reload();
   }
 
-  const modeLocked = $derived(currentIndex > 0 || completed);
+  // Mode is locked once selected on the first screen
+  const modeLocked = $derived(modeChosen);
   const readyToValidate = $derived(
     mode === 'expert' && !completed && currentIndex >= puzzle.queue.length,
   );
@@ -105,6 +108,12 @@
       completed,
       points,
     });
+  }
+
+  function handleChooseInitialMode(selected: DifficultyMode): void {
+    mode = selected;
+    modeChosen = true;
+    persistState();
   }
 
   function formatWrongFeedback(event: HistoricalEvent): string {
@@ -220,49 +229,97 @@
   <GameHeader
     gameId="timeliner"
     puzzleNumber={puzzle.puzzleNumber}
-    subtitle={puzzle.bucket.label}
+    subtitle={modeChosen ? puzzle.bucket.label : 'Frise chronologique'}
     {theme}
     {onGoHome}
     {onToggleTheme}
     onOpenHelp={() => (showHelpModal = true)}
     onOpenStats={() => (showResultModal = true)}
-  />
+  >
+    {#snippet extra()}
+      {#if modeChosen && mode === 'expert'}
+        <span class="expert-chip">⚡ Expert ×2</span>
+      {/if}
+    {/snippet}
+  </GameHeader>
 
-  <div class="app-shell">
-    <ActiveCard
-      {mode}
-      {modeLocked}
-      {currentEvent}
-      currentStep={currentIndex}
-      totalSteps={puzzle.queue.length}
-      {results}
-      {points}
-      {readyToValidate}
+  {#if !modeChosen}
+    <ModeSelector
+      gameId="timeliner"
+      puzzleNumber={puzzle.puzzleNumber}
+      classic={{
+        subtitle: 'Placez les 6 événements un par un avec révélation immédiate.',
+        pointsLabel: 'Max 700 pts',
+        bullets: [
+          'Chaque date est révélée dès le placement',
+          '100 pts par carte bien placée',
+          'Bonus sans-faute : +100 pts (max 700 pts)',
+        ],
+      }}
+      expert={{
+        subtitle: 'Placez les 6 cartes à l’aveugle puis validez la frise.',
+        pointsLabel: '×2 · Max 1 500 pts',
+        bullets: [
+          'Aucune date révélée avant la validation finale',
+          'Réorganisation libre de vos cartes avant de valider',
+          'Points doublés : 200 pts/carte (+300 pts sans-faute)',
+        ],
+      }}
+      onSelect={handleChooseInitialMode}
+    />
+  {:else}
+    <div class="app-shell">
+      <ActiveCard
+        {mode}
+        {modeLocked}
+        {currentEvent}
+        currentStep={currentIndex}
+        totalSteps={puzzle.queue.length}
+        {results}
+        {points}
+        {readyToValidate}
+        {completed}
+        {countdown}
+        {nextDayReady}
+        {isDragging}
+        {feedback}
+        onSelectMode={handleSelectMode}
+        onValidateExpert={handleValidateExpert}
+        onDragStart={() => (isDragging = true)}
+        onDragEnd={() => (isDragging = false)}
+        onOpenSummary={() => (showResultModal = true)}
+        onPlayNextDay={handlePlayNextDay}
+      />
+
+      <main>
+        <Timeline
+          {timeline}
+          canInsert={currentEvent !== null}
+          canReorder={mode === 'expert' && !completed}
+          {isDragging}
+          {lastPlacedId}
+          onInsertAt={handleInsertAt}
+          onMoveCard={handleMoveCard}
+        />
+      </main>
+    </div>
+
+    <ResultModal
+      open={showResultModal}
       {completed}
+      {mode}
+      {points}
+      {puzzle}
+      {results}
+      {stats}
       {countdown}
       {nextDayReady}
-      {isDragging}
-      {feedback}
-      onSelectMode={handleSelectMode}
-      onValidateExpert={handleValidateExpert}
-      onDragStart={() => (isDragging = true)}
-      onDragEnd={() => (isDragging = false)}
-      onOpenSummary={() => (showResultModal = true)}
       onPlayNextDay={handlePlayNextDay}
+      onClose={() => (showResultModal = false)}
+      {onNavigateGame}
+      {onGoHome}
     />
-
-    <main>
-      <Timeline
-        {timeline}
-        canInsert={currentEvent !== null}
-        canReorder={mode === 'expert' && !completed}
-        {isDragging}
-        {lastPlacedId}
-        onInsertAt={handleInsertAt}
-        onMoveCard={handleMoveCard}
-      />
-    </main>
-  </div>
+  {/if}
 
   <AppFooter
     contextLabel="Timeliner"
@@ -270,21 +327,18 @@
     onOpenContact={() => onOpenContact('timeliner')}
   />
 
-  <ResultModal
-    open={showResultModal}
-    {completed}
-    {mode}
-    {points}
-    {puzzle}
-    {results}
-    {stats}
-    {countdown}
-    {nextDayReady}
-    onPlayNextDay={handlePlayNextDay}
-    onClose={() => (showResultModal = false)}
-    {onNavigateGame}
-    {onGoHome}
-  />
-
   <HelpModal open={showHelpModal} onClose={() => (showHelpModal = false)} />
 </div>
+
+<style>
+  .expert-chip {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--brand-accent) 14%, transparent);
+    color: var(--brand-accent);
+    border: 1px solid color-mix(in srgb, var(--brand-accent) 34%, transparent);
+  }
+</style>

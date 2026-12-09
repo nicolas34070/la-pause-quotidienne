@@ -7,13 +7,14 @@
   import ScoreBar from './components/ScoreBar.svelte';
   import GameHeader from '../../components/GameHeader.svelte';
   import AppFooter from '../../components/AppFooter.svelte';
+  import ModeSelector, { type DifficultyMode } from '../../components/ModeSelector.svelte';
   import {
     evaluateGuess,
     formatFrenchDate,
     getInitialRange,
     getLocalDateKey,
+    getMaxDailyScore,
     getPuzzleNumber,
-    hasSeenHelp,
     loadDailyProgress,
     loadPlayerStats,
     markHelpSeen,
@@ -22,6 +23,7 @@
     saveDailyProgress,
     selectDailyQuestions,
     type DailyProgress,
+    type GameMode,
     type PlayerStats,
     type Question,
   } from './engine';
@@ -44,46 +46,59 @@
   const formattedDate = formatFrenchDate(dateKey);
   const dailyQuestions = selectDailyQuestions(dateKey, allQuestions);
 
-  function initProgress(): DailyProgress {
+  function loadValidSaved(): DailyProgress | null {
     const saved = loadDailyProgress(dateKey);
-    if (saved) {
-      const valid = saved.results.every((r, idx) => dailyQuestions[idx]?.id === r.questionId);
-      if (valid) return saved;
-    }
-    return {
+    if (!saved) return null;
+    const valid = saved.results.every((r, idx) => dailyQuestions[idx]?.id === r.questionId);
+    return valid ? saved : null;
+  }
+
+  const initialSaved = loadValidSaved();
+  const initialIndex = initialSaved
+    ? initialSaved.completed
+      ? dailyQuestions.length - 1
+      : Math.min(initialSaved.results.length, dailyQuestions.length - 1)
+    : 0;
+  const initialMode: GameMode = initialSaved?.mode === 'expert' ? 'expert' : 'classic';
+  const initialQ = dailyQuestions[initialIndex]!;
+  const savedResForInitial = initialSaved?.results[initialIndex];
+  const initialRange = savedResForInitial
+    ? ([savedResForInitial.min, savedResForInitial.max] as [number, number])
+    : getInitialRange(initialQ.minBound, initialQ.maxBound, initialQ.step, initialMode);
+
+  let progress = $state<DailyProgress | null>(initialSaved);
+  let stats = $state<PlayerStats>(loadPlayerStats());
+  let currentIndex = $state<number>(initialIndex);
+  let minVal = $state<number>(initialRange[0]);
+  let maxVal = $state<number>(initialRange[1]);
+
+  let showHelp = $state(false);
+  let showResults = $state(Boolean(initialSaved?.completed));
+
+  const activeMode = $derived<GameMode>(progress?.mode === 'expert' ? 'expert' : 'classic');
+  const maxDailyScore = $derived(getMaxDailyScore(activeMode));
+  const currentQuestion = $derived(dailyQuestions[currentIndex]!);
+  const currentResult = $derived(progress?.results[currentIndex] ?? null);
+  const isLastQuestion = $derived(currentIndex === dailyQuestions.length - 1);
+
+  function handleSelectMode(mode: DifficultyMode): void {
+    const fresh: DailyProgress = {
       dateKey,
       puzzleNumber,
+      mode,
       results: [],
       completed: false,
       totalScore: 0,
       averageWidthPct: 0,
     };
+    const firstQ = dailyQuestions[0]!;
+    const [initMin, initMax] = getInitialRange(firstQ.minBound, firstQ.maxBound, firstQ.step, mode);
+    progress = fresh;
+    currentIndex = 0;
+    minVal = initMin;
+    maxVal = initMax;
+    saveDailyProgress(fresh);
   }
-
-  const initialProgress = initProgress();
-  const initialIndex = initialProgress.completed
-    ? dailyQuestions.length - 1
-    : Math.min(initialProgress.results.length, dailyQuestions.length - 1);
-
-  const initialQ = dailyQuestions[initialIndex]!;
-  const savedResForInitial = initialProgress.results[initialIndex];
-  const initialRange = savedResForInitial
-    ? ([savedResForInitial.min, savedResForInitial.max] as [number, number])
-    : getInitialRange(initialQ.minBound, initialQ.maxBound, initialQ.step);
-
-  let progress: DailyProgress = $state(initialProgress);
-  let stats: PlayerStats = $state(loadPlayerStats());
-  let currentIndex: number = $state(initialIndex);
-
-  let minVal: number = $state(initialRange[0]);
-  let maxVal: number = $state(initialRange[1]);
-
-  let showHelp: boolean = $state(!hasSeenHelp() && initialProgress.results.length === 0);
-  let showResults: boolean = $state(initialProgress.completed);
-
-  const currentQuestion = $derived(dailyQuestions[currentIndex]!);
-  const currentResult = $derived(progress.results[currentIndex] ?? null);
-  const isLastQuestion = $derived(currentIndex === dailyQuestions.length - 1);
 
   function handleCloseHelp(): void {
     showHelp = false;
@@ -96,9 +111,9 @@
   }
 
   function handleSubmitGuess(): void {
-    if (currentResult) return;
+    if (!progress || currentResult) return;
 
-    const result = evaluateGuess(minVal, maxVal, currentQuestion);
+    const result = evaluateGuess(minVal, maxVal, currentQuestion, activeMode);
     const nextResults = [...progress.results, result];
     const totalScore = nextResults.reduce((acc, r) => acc + r.score, 0);
     const avgWidth =
@@ -112,6 +127,7 @@
     const nextProgress: DailyProgress = {
       dateKey,
       puzzleNumber,
+      mode: activeMode,
       results: nextResults,
       completed,
       totalScore,
@@ -133,7 +149,12 @@
     }
     const nextIdx = currentIndex + 1;
     const nextQ = dailyQuestions[nextIdx]!;
-    const [initMin, initMax] = getInitialRange(nextQ.minBound, nextQ.maxBound, nextQ.step);
+    const [initMin, initMax] = getInitialRange(
+      nextQ.minBound,
+      nextQ.maxBound,
+      nextQ.step,
+      activeMode,
+    );
     currentIndex = nextIdx;
     minVal = initMin;
     maxVal = initMax;
@@ -150,38 +171,86 @@
     {onToggleTheme}
     onOpenHelp={() => (showHelp = true)}
     onOpenStats={() => (showResults = true)}
-  />
+  >
+    {#snippet extra()}
+      {#if progress && activeMode === 'expert'}
+        <span class="expert-chip">⚡ Expert ×2</span>
+      {/if}
+    {/snippet}
+  </GameHeader>
 
-  <main class="main-content">
-    <ScoreBar
-      totalQuestions={QUESTIONS_PER_DAY}
-      {currentIndex}
-      results={progress.results}
-      totalScore={progress.totalScore}
+  {#if !progress}
+    <ModeSelector
+      gameId="fourchette"
+      {puzzleNumber}
+      editionContext={formattedDate}
+      classic={{
+        subtitle: 'Ajustez librement votre fourchette sur toute l’échelle.',
+        pointsLabel: 'Max 100 pts',
+        bullets: [
+          '5 questions chiffrées du jour',
+          'Largeur de fourchette libre jusqu’à 100 %',
+          'De 2 à 20 pts par bonne estimation',
+        ],
+      }}
+      expert={{
+        subtitle: 'Fourchette plafonnée à 30 % max — visez juste !',
+        pointsLabel: '×2 · Max 200 pts',
+        bullets: [
+          'Largeur maximale limitée à 30 % de l’échelle',
+          'Impossible de sécuriser avec une fourchette géante',
+          'Points doublés : jusqu’à 40 pts par question',
+        ],
+      }}
+      onSelect={handleSelectMode}
     />
+  {:else}
+    <main class="main-content">
+      <ScoreBar
+        totalQuestions={QUESTIONS_PER_DAY}
+        {currentIndex}
+        results={progress.results}
+        totalScore={progress.totalScore}
+        mode={activeMode}
+      />
 
-    <QuestionCard
-      question={currentQuestion}
-      questionNumber={currentIndex + 1}
-      totalQuestions={QUESTIONS_PER_DAY}
-      {minVal}
-      {maxVal}
-      result={currentResult}
-      {isLastQuestion}
-      onRangeChange={handleRangeChange}
-      onSubmit={handleSubmitGuess}
-      onNext={handleNext}
+      <QuestionCard
+        question={currentQuestion}
+        questionNumber={currentIndex + 1}
+        totalQuestions={QUESTIONS_PER_DAY}
+        mode={activeMode}
+        {minVal}
+        {maxVal}
+        result={currentResult}
+        {isLastQuestion}
+        onRangeChange={handleRangeChange}
+        onSubmit={handleSubmitGuess}
+        onNext={handleNext}
+      />
+
+      {#if progress.completed}
+        <div class="completed-banner">
+          <span>
+            Partie du jour terminée · <strong>{progress.totalScore}/{maxDailyScore}</strong>
+          </span>
+          <button type="button" class="secondary-btn" onclick={() => (showResults = true)}>
+            Ouvrir le bilan & partager
+          </button>
+        </div>
+      {/if}
+    </main>
+
+    <ResultModal
+      open={showResults}
+      {puzzleNumber}
+      questions={dailyQuestions}
+      {progress}
+      {stats}
+      onClose={() => (showResults = false)}
+      {onNavigateGame}
+      {onGoHome}
     />
-
-    {#if progress.completed}
-      <div class="completed-banner">
-        <span>Partie du jour terminée · <strong>{progress.totalScore}/100</strong></span>
-        <button type="button" class="secondary-btn" onclick={() => (showResults = true)}>
-          Ouvrir le bilan & partager
-        </button>
-      </div>
-    {/if}
-  </main>
+  {/if}
 
   <AppFooter
     contextLabel="Fourchette"
@@ -190,20 +259,20 @@
   />
 
   <HelpModal open={showHelp} onClose={handleCloseHelp} />
-
-  <ResultModal
-    open={showResults}
-    {puzzleNumber}
-    questions={dailyQuestions}
-    {progress}
-    {stats}
-    onClose={() => (showResults = false)}
-    {onNavigateGame}
-    {onGoHome}
-  />
 </div>
 
 <style>
+  .expert-chip {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+  }
+
   .main-content {
     flex: 1;
     width: 100%;

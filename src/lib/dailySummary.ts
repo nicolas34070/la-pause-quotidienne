@@ -2,7 +2,7 @@ import type { GameId } from './games';
 import { getLocalDateKey } from '../games/calibre/engine/date';
 import { loadPlayerStats as loadCalibreStats, loadSavedGame as loadCalibreGame } from '../games/calibre/engine/storage';
 import { loadDailyProgress as loadFourchetteGame, loadPlayerStats as loadFourchetteStats } from '../games/fourchette/engine/storage';
-import { QUESTIONS_PER_DAY } from '../games/fourchette/engine/scoring';
+import { getMaxDailyScore, QUESTIONS_PER_DAY } from '../games/fourchette/engine/scoring';
 import { loadDailyGameState as loadMeridienGame, loadPlayerStats as loadMeridienStats } from '../games/meridien/engine/storage';
 import { CARDS_PER_DAY as MERIDIEN_CARDS, computeScore as computeMeridienScore } from '../games/meridien/engine/game';
 import { loadDailyState as loadTimelinerGame, loadStats as loadTimelinerStats } from '../games/timeliner/state/storage';
@@ -16,6 +16,7 @@ export interface GameDailySummary {
   progressLabel: string | null;
   streak: number;
   perfect: boolean;
+  isExpert: boolean;
 }
 
 export function formatTodayLabel(dateKey: string = getLocalDateKey()): string {
@@ -63,10 +64,12 @@ export function getDailySummaries(dateKey: string = getLocalDateKey()): Record<G
   let fourchettePerfect = false;
 
   if (fourchetteSaved) {
+    const fMode = fourchetteSaved.mode === 'expert' ? 'expert' : 'classic';
+    const fMax = getMaxDailyScore(fMode);
     if (fourchetteSaved.completed) {
       fourchetteStatus = 'done';
-      fourchetteScore = `${fourchetteSaved.totalScore}/100`;
-      fourchettePerfect = fourchetteSaved.totalScore >= 90;
+      fourchetteScore = `${fourchetteSaved.totalScore}/${fMax}`;
+      fourchettePerfect = fourchetteSaved.totalScore >= fMax * 0.9;
     } else if (fourchetteSaved.results.length > 0) {
       fourchetteStatus = 'in_progress';
       fourchetteProgress = `${fourchetteSaved.results.length}/${QUESTIONS_PER_DAY} questions`;
@@ -122,6 +125,7 @@ export function getDailySummaries(dateKey: string = getLocalDateKey()): Record<G
       progressLabel: calibreProgress,
       streak: calibreStats.currentStreak,
       perfect: calibrePerfect,
+      isExpert: calibreSaved?.mode === 'expert',
     },
     fourchette: {
       id: 'fourchette',
@@ -130,6 +134,7 @@ export function getDailySummaries(dateKey: string = getLocalDateKey()): Record<G
       progressLabel: fourchetteProgress,
       streak: fourchetteStats.currentStreak,
       perfect: fourchettePerfect,
+      isExpert: fourchetteSaved?.mode === 'expert',
     },
     meridien: {
       id: 'meridien',
@@ -138,6 +143,7 @@ export function getDailySummaries(dateKey: string = getLocalDateKey()): Record<G
       progressLabel: meridienProgress,
       streak: meridienStats.currentStreak,
       perfect: meridienPerfect,
+      isExpert: meridienSaved?.mode === 'expert',
     },
     timeliner: {
       id: 'timeliner',
@@ -146,6 +152,7 @@ export function getDailySummaries(dateKey: string = getLocalDateKey()): Record<G
       progressLabel: timelinerProgress,
       streak: timelinerStats.currentStreak,
       perfect: timelinerPerfect,
+      isExpert: timelinerSaved?.mode === 'expert',
     },
   };
 }

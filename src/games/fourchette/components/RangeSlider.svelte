@@ -8,6 +8,7 @@
     unit: string;
     minVal: number;
     maxVal: number;
+    maxWidth?: number;
     disabled?: boolean;
     revealed?: boolean;
     answer?: number;
@@ -22,6 +23,7 @@
     unit,
     minVal,
     maxVal,
+    maxWidth,
     disabled = false,
     revealed = false,
     answer,
@@ -70,6 +72,23 @@
     dragStartMax = maxVal;
   }
 
+  function clampWithMaxWidth(
+    anchor: 'min' | 'max',
+    candidateMin: number,
+    candidateMax: number,
+  ): [number, number] {
+    let lo = snapToStep(Math.min(candidateMin, candidateMax), minBound, maxBound, step);
+    let hi = snapToStep(Math.max(candidateMin, candidateMax), minBound, maxBound, step);
+    if (maxWidth !== undefined && hi - lo > maxWidth + 1e-9) {
+      if (anchor === 'min') {
+        hi = snapToStep(lo + maxWidth, minBound, maxBound, step);
+      } else {
+        lo = snapToStep(hi - maxWidth, minBound, maxBound, step);
+      }
+    }
+    return [lo, hi];
+  }
+
   function handleTrackPointerDown(e: PointerEvent): void {
     if (disabled) return;
     const clickedVal = clientXToValue(e.clientX);
@@ -77,12 +96,12 @@
     const distMax = Math.abs(clickedVal - maxVal);
 
     if (distMin <= distMax) {
-      const nextMin = Math.min(clickedVal, maxVal);
-      onChange(nextMin, maxVal);
+      const [nextMin, nextMax] = clampWithMaxWidth('min', Math.min(clickedVal, maxVal), maxVal);
+      onChange(nextMin, nextMax);
       startDrag('min', e);
     } else {
-      const nextMax = Math.max(clickedVal, minVal);
-      onChange(minVal, nextMax);
+      const [nextMin, nextMax] = clampWithMaxWidth('max', minVal, Math.max(clickedVal, minVal));
+      onChange(nextMin, nextMax);
       startDrag('max', e);
     }
   }
@@ -92,11 +111,11 @@
     const val = clientXToValue(e.clientX);
 
     if (activeDrag === 'min') {
-      const nextMin = Math.min(val, maxVal);
-      if (nextMin !== minVal) onChange(nextMin, maxVal);
+      const [nextMin, nextMax] = clampWithMaxWidth('min', Math.min(val, maxVal), maxVal);
+      if (nextMin !== minVal || nextMax !== maxVal) onChange(nextMin, nextMax);
     } else if (activeDrag === 'max') {
-      const nextMax = Math.max(val, minVal);
-      if (nextMax !== maxVal) onChange(minVal, nextMax);
+      const [nextMin, nextMax] = clampWithMaxWidth('max', minVal, Math.max(val, minVal));
+      if (nextMin !== minVal || nextMax !== maxVal) onChange(nextMin, nextMax);
     } else if (activeDrag === 'range') {
       const rawDelta = val - dragStartValue;
       const width = dragStartMax - dragStartMin;

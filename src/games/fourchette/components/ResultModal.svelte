@@ -2,9 +2,9 @@
   import {
     buildShareText,
     formatValue,
+    getMaxDailyScore,
     getResultEmoji,
     getScoreVerdict,
-    MAX_DAILY_SCORE,
   } from '../engine/scoring';
   import type { DailyProgress, PlayerStats, Question } from '../engine/types';
   import NextGamesStrip from '../../../components/NextGamesStrip.svelte';
@@ -27,7 +27,9 @@
   let copyError = $state(false);
   let countdown = $state('');
 
-  const verdict = $derived(getScoreVerdict(progress.totalScore));
+  const mode = $derived(progress.mode === 'expert' ? 'expert' : 'classic');
+  const maxDailyScore = $derived(getMaxDailyScore(mode));
+  const verdict = $derived(getScoreVerdict(progress.totalScore, mode));
   const avgScore = $derived(
     stats.gamesPlayed > 0 ? Math.round(stats.totalScoreSum / stats.gamesPlayed) : 0,
   );
@@ -60,6 +62,7 @@
       progress.results,
       progress.totalScore,
       progress.averageWidthPct,
+      mode,
     );
     copyError = false;
     try {
@@ -97,7 +100,9 @@
     <div class="modal-panel">
       <div class="modal-header">
         <h2 id="result-modal-title" class="modal-title">
-          {progress.completed ? `Bilan · Fourchette #${puzzleNumber}` : 'Vos statistiques'}
+          {progress.completed
+            ? `Bilan · Fourchette #${puzzleNumber}${mode === 'expert' ? ' ⚡ Expert' : ''}`
+            : 'Vos statistiques'}
         </h2>
         <button type="button" class="icon-btn" onclick={onClose} aria-label="Fermer">
           ✕
@@ -107,7 +112,7 @@
       {#if progress.completed}
         <div class="hero-score">
           <div class="big-score tabular">
-            {progress.totalScore}<span class="big-max">/{MAX_DAILY_SCORE}</span>
+            {progress.totalScore}<span class="big-max">/{maxDailyScore}</span>
           </div>
           <p class="verdict-title">{verdict.title}</p>
           <p class="verdict-sub">{verdict.subtitle}</p>

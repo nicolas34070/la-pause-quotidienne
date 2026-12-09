@@ -3,17 +3,24 @@ import type {
   CalibreItem,
   DailyChallenge,
   DimensionId,
+  GameMode,
   GameState,
   PlacedCard,
 } from './types';
 
 export const MAX_LIVES = 3;
+export const EXPERT_MAX_LIVES = 2;
 
-export function createInitialGameState(challenge: DailyChallenge): GameState {
+export function createInitialGameState(
+  challenge: DailyChallenge,
+  mode: GameMode = 'classic'
+): GameState {
+  const lives = mode === 'expert' ? EXPERT_MAX_LIVES : MAX_LIVES;
   return {
     dateKey: challenge.dateKey,
     dayNumber: challenge.dayNumber,
     dimension: challenge.dimension,
+    mode,
     board: [
       {
         item: challenge.anchor,
@@ -22,8 +29,8 @@ export function createInitialGameState(challenge: DailyChallenge): GameState {
       },
     ],
     deckIndex: 0,
-    livesRemaining: MAX_LIVES,
-    maxLives: MAX_LIVES,
+    livesRemaining: lives,
+    maxLives: lives,
     results: [],
     status: 'playing',
     lastEvent: null,
@@ -173,6 +180,13 @@ export function computeProportionalScale(
   };
 }
 
+export function computePoints(state: GameState): number {
+  const correct = getScore(state);
+  const isPerfect = state.status === 'won' && correct === DECK_SIZE;
+  const mult = state.mode === 'expert' ? 2 : 1;
+  return (correct * 100 + (isPerfect ? 100 : 0)) * mult;
+}
+
 /**
  * Formats a spoiler-free share string for 1-click clipboard copy.
  */
@@ -190,8 +204,14 @@ export function formatShareText(
     else squares.push('⬜');
   }
 
-  const header = `Calibre #${challenge.dayNumber} — ${challenge.dimensionMeta.label}`;
-  const grid = `${squares.join('')} ${score}/${DECK_SIZE}`;
+  const isExpert = state.mode === 'expert';
+  const points = computePoints(state);
+  const header = isExpert
+    ? `Calibre #${challenge.dayNumber} ⚡ Expert — ${challenge.dimensionMeta.label}`
+    : `Calibre #${challenge.dayNumber} — ${challenge.dimensionMeta.label}`;
+  const grid = isExpert
+    ? `${squares.join('')} ${score}/${DECK_SIZE} · ${points} pts`
+    : `${squares.join('')} ${score}/${DECK_SIZE}`;
   const cleanUrl = siteUrl?.trim().replace(/\/+$/, '');
   return cleanUrl ? `${header}\n${grid}\n${cleanUrl}` : `${header}\n${grid}`;
 }

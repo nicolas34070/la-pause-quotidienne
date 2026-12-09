@@ -40,7 +40,8 @@
 
   let copied = $state(false);
 
-  const scoreInfo = $derived(computeScore(gameState.records));
+  const mode = $derived(gameState.mode === 'expert' ? 'expert' : 'classic');
+  const scoreInfo = $derived(computeScore(gameState.records, mode));
   const facts = $derived(computeSurprisingFacts(allDailyPlaces));
   const sortedPlaces = $derived([...allDailyPlaces].sort((a, b) => b.lat - a.lat));
   const recordMap = $derived(new Map(gameState.records.map((r) => [r.placeId, r])));
@@ -96,7 +97,9 @@
   <div class="modal-backdrop" onclick={handleBackdropClick}>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="result-title">
       <div class="modal-head">
-        <h2 id="result-title">Défi #{puzzleNumber} · {formattedDate}</h2>
+        <h2 id="result-title">
+          Défi #{puzzleNumber}{mode === 'expert' ? ' ⚡ Expert' : ''} · {formattedDate}
+        </h2>
         <button type="button" class="close-btn" onclick={onClose} aria-label="Fermer">×</button>
       </div>
 
@@ -106,11 +109,11 @@
         </p>
         <p class="result-subtitle">
           {#if scoreInfo.isPerfect}
-            Sans-faute parfait ! (+2 pts bonus · {scoreInfo.points} pts)
+            Sans-faute parfait ! ({scoreInfo.points} pts{mode === 'expert' ? ' · Expert ×2' : ''})
           {:else if gameState.status === 'won'}
-            Bravo, axe complété avec {gameState.livesRemaining} vie{gameState.livesRemaining > 1 ? 's' : ''} restante{gameState.livesRemaining > 1 ? 's' : ''}.
+            Bravo, axe complété ({scoreInfo.points} pts{mode === 'expert' ? ' · Expert ×2' : ''}) · {gameState.livesRemaining} vie{gameState.livesRemaining > 1 ? 's' : ''} restante{gameState.livesRemaining > 1 ? 's' : ''}.
           {:else}
-            Vies épuisées — rendez-vous demain pour un nouveau méridien !
+            Vies épuisées ({scoreInfo.points} pts) — rendez-vous demain pour un nouveau méridien !
           {/if}
         </p>
         <button type="button" class="share-btn" onclick={handleCopyShare}>

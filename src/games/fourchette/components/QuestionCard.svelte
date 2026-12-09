@@ -2,15 +2,17 @@
   import {
     calculatePotentialScore,
     formatValue,
-    MAX_POINTS_PER_QUESTION,
+    getMaxBracketWidth,
+    getMaxPointsPerQuestion,
   } from '../engine/scoring';
-  import { CATEGORY_META, type Question, type QuestionResult } from '../engine/types';
+  import { CATEGORY_META, type GameMode, type Question, type QuestionResult } from '../engine/types';
   import RangeSlider from './RangeSlider.svelte';
 
   interface Props {
     question: Question;
     questionNumber: number;
     totalQuestions: number;
+    mode?: GameMode;
     minVal: number;
     maxVal: number;
     result: QuestionResult | null;
@@ -24,6 +26,7 @@
     question,
     questionNumber,
     totalQuestions,
+    mode = 'classic',
     minVal,
     maxVal,
     result,
@@ -34,16 +37,22 @@
   }: Props = $props();
 
   const categoryInfo = $derived(CATEGORY_META[question.category]);
+  const maxPoints = $derived(getMaxPointsPerQuestion(mode));
+  const maxWidth = $derived(
+    mode === 'expert'
+      ? getMaxBracketWidth(question.minBound, question.maxBound, question.step, 'expert')
+      : undefined,
+  );
   const potentialScore = $derived(
-    calculatePotentialScore(minVal, maxVal, question.minBound, question.maxBound),
+    calculatePotentialScore(minVal, maxVal, question.minBound, question.maxBound, mode),
   );
   const widthPct = $derived(
     Math.round(((maxVal - minVal) / Math.max(1e-9, question.maxBound - question.minBound)) * 100),
   );
   const riskLabel = $derived(
-    potentialScore >= 16
+    potentialScore >= maxPoints * 0.8
       ? 'Audacieux'
-      : potentialScore >= 10
+      : potentialScore >= maxPoints * 0.5
         ? 'Équilibré'
         : 'Prudent',
   );
@@ -77,7 +86,9 @@
         <span class="dash">–</span>
         {formatValue(maxVal, question.unit, question.step)}
       </span>
-      <span class="tension-sub tabular">Largeur : {widthPct} % de l’échelle</span>
+      <span class="tension-sub tabular">
+        Largeur : {widthPct} % de l’échelle{mode === 'expert' ? ' (max 30 %)' : ''}
+      </span>
     </div>
 
     <div class="tension-col right">
@@ -98,7 +109,7 @@
         </span>
       {:else}
         <span class="potential-score tabular accent">
-          +{potentialScore} <span class="pts-unit">/ {MAX_POINTS_PER_QUESTION}</span>
+          +{potentialScore} <span class="pts-unit">/ {maxPoints}</span>
         </span>
         <span class="tension-sub">{riskLabel}</span>
       {/if}
@@ -112,6 +123,7 @@
     unit={question.unit}
     {minVal}
     {maxVal}
+    {maxWidth}
     disabled={revealed}
     {revealed}
     answer={result?.answer}

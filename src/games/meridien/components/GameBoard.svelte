@@ -11,6 +11,7 @@
     hoveredPlaceId: string | null;
     selectedSlot: number;
     isPlaying: boolean;
+    hideLatitudes?: boolean;
     onSelectSlot: (index: number) => void;
     onPlaceAt: (index: number) => void;
     onHoverPlace: (placeId: string | null) => void;
@@ -25,6 +26,7 @@
     hoveredPlaceId,
     selectedSlot,
     isPlaying,
+    hideLatitudes = false,
     onSelectSlot,
     onPlaceAt,
     onHoverPlace,
@@ -109,7 +111,13 @@
           <span class="placed-name">{place.name}</span>
           <span class="placed-country">{place.country}</span>
         </div>
-        <span class="placed-lat">{formatLatitude(place.lat)}</span>
+        <span class="placed-lat">
+          {#if hideLatitudes && status !== 'anchor'}
+            •••
+          {:else}
+            {formatLatitude(place.lat)}
+          {/if}
+        </span>
         {#if expandedPlaceId === place.id}
           <p class="placed-note">{place.note}</p>
         {/if}

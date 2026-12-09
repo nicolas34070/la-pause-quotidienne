@@ -48,10 +48,13 @@ export interface PlacedCard {
   turnPlaced: number; // 0 for anchor, 1..7 for player cards
 }
 
+export type GameMode = 'classic' | 'expert';
+
 export interface GameState {
   dateKey: string;
   dayNumber: number;
   dimension: DimensionId;
+  mode?: GameMode;
   board: PlacedCard[];
   deckIndex: number; // 0..7
   livesRemaining: number;

@@ -6,10 +6,11 @@
   import ResultModal from './components/ResultModal.svelte';
   import GameHeader from '../../components/GameHeader.svelte';
   import AppFooter from '../../components/AppFooter.svelte';
+  import ModeSelector, { type DifficultyMode } from '../../components/ModeSelector.svelte';
 
   import { getLocalDateKey } from './engine/date';
   import { buildDailyChallenge } from './engine/daily';
-  import { createInitialGameState, MAX_LIVES, placeActiveCard } from './engine/game';
+  import { createInitialGameState, placeActiveCard } from './engine/game';
   import {
     loadPlayerStats,
     loadSavedGame,
@@ -37,23 +38,28 @@
     (typeof window !== 'undefined' ? `${window.location.origin}/calibre` : '');
 
   const initialSaved = loadSavedGame(dateKey);
-  const initialGame = initialSaved ?? createInitialGameState(challenge);
 
-  let game = $state<GameState>(initialGame);
+  let game = $state<GameState | null>(initialSaved);
   let stats = $state<PlayerStats>(loadPlayerStats());
   let selectedSlot = $state<number>(0);
 
   let showHelp = $state(false);
-  let showResult = $state(initialGame.status !== 'playing');
+  let showResult = $state(initialSaved !== null && initialSaved.status !== 'playing');
 
   const activeItem = $derived(
-    game.status === 'playing' ? (challenge.deck[game.deckIndex] ?? null) : null,
+    game && game.status === 'playing' ? (challenge.deck[game.deckIndex] ?? null) : null,
   );
 
   const anyModalOpen = $derived(showHelp || showResult);
 
+  function handleSelectMode(mode: DifficultyMode): void {
+    const fresh = createInitialGameState(challenge, mode);
+    game = fresh;
+    saveGameState(fresh);
+  }
+
   function handlePlaceAtSlot(slotIndex: number): void {
-    if (game.status !== 'playing') return;
+    if (!game || game.status !== 'playing') return;
 
     const next = placeActiveCard(game, challenge, slotIndex);
     game = next;
@@ -85,7 +91,7 @@
       return;
     }
 
-    if (isInput || anyModalOpen) return;
+    if (isInput || anyModalOpen || !game) return;
 
     if (event.key === '?') {
       event.preventDefault();
@@ -123,7 +129,7 @@
   <GameHeader
     gameId="calibre"
     puzzleNumber={challenge.dayNumber}
-    subtitle="Thème : {challenge.dimensionMeta.label}"
+    subtitle={game ? `Thème : ${challenge.dimensionMeta.label}` : 'Ordres de grandeur'}
     {theme}
     {onGoHome}
     {onToggleTheme}
@@ -131,32 +137,74 @@
     onOpenStats={() => (showResult = true)}
   >
     {#snippet extra()}
-      <span class="calibre-lives" title="Vies restantes">
-        {#each Array.from({ length: MAX_LIVES }) as _, i}
-          <span class="life-dot" class:lost={i >= game.livesRemaining}></span>
-        {/each}
-      </span>
+      {#if game}
+        {#if game.mode === 'expert'}
+          <span class="expert-chip">⚡ Expert ×2</span>
+        {/if}
+        <span class="calibre-lives" title="Vies restantes">
+          {#each Array.from({ length: game.maxLives }) as _, i}
+            <span class="life-dot" class:lost={i >= game.livesRemaining}></span>
+          {/each}
+        </span>
+      {/if}
     {/snippet}
   </GameHeader>
 
-  <div class="app-shell">
-    <main style="display: flex; flex-direction: column; gap: 0.9rem;">
-      <ActiveCard
-        {challenge}
-        {game}
-        {activeItem}
-        onOpenResult={() => (showResult = true)}
-      />
+  {#if !game}
+    <ModeSelector
+      gameId="calibre"
+      puzzleNumber={challenge.dayNumber}
+      classic={{
+        subtitle: 'Idéal pour découvrir la grandeur du jour.',
+        pointsLabel: 'Max 800 pts',
+        bullets: [
+          '3 vies pour placer les 7 cartes',
+          'Valeur exacte révélée sur chaque carte posée',
+          '100 pts par carte (+100 pts sans-faute)',
+        ],
+      }}
+      expert={{
+        subtitle: 'Raisonnez purement en ordres de grandeur relatifs.',
+        pointsLabel: '×2 · Max 1 600 pts',
+        bullets: [
+          'Valeurs masquées sur les cartes posées jusqu’à la fin',
+          '2 vies seulement (1 erreur tolérée)',
+          'Points doublés : 200 pts/carte (+200 pts sans-faute)',
+        ],
+      }}
+      onSelect={handleSelectMode}
+    />
+  {:else}
+    <div class="app-shell">
+      <main style="display: flex; flex-direction: column; gap: 0.9rem;">
+        <ActiveCard
+          {challenge}
+          {game}
+          {activeItem}
+          onOpenResult={() => (showResult = true)}
+        />
 
-      <ScaleBoard
-        {challenge}
-        {game}
-        {selectedSlot}
-        onSelectSlot={(idx) => (selectedSlot = idx)}
-        onPlaceAtSlot={handlePlaceAtSlot}
-      />
-    </main>
-  </div>
+        <ScaleBoard
+          {challenge}
+          {game}
+          {selectedSlot}
+          onSelectSlot={(idx) => (selectedSlot = idx)}
+          onPlaceAtSlot={handlePlaceAtSlot}
+        />
+      </main>
+    </div>
+
+    <ResultModal
+      open={showResult}
+      {challenge}
+      {game}
+      {stats}
+      {siteUrl}
+      onClose={() => (showResult = false)}
+      {onNavigateGame}
+      {onGoHome}
+    />
+  {/if}
 
   <AppFooter
     contextLabel="Calibre"
@@ -165,20 +213,20 @@
   />
 
   <HelpModal open={showHelp} onClose={() => (showHelp = false)} />
-
-  <ResultModal
-    open={showResult}
-    {challenge}
-    {game}
-    {stats}
-    {siteUrl}
-    onClose={() => (showResult = false)}
-    {onNavigateGame}
-    {onGoHome}
-  />
 </div>
 
 <style>
+  .expert-chip {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+  }
+
   .calibre-lives {
     display: inline-flex;
     align-items: center;

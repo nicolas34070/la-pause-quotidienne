@@ -1,6 +1,6 @@
 <script lang="ts">
   import { DECK_SIZE } from '../engine/daily';
-  import { computeProportionalScale, formatShareText, getScore } from '../engine/game';
+  import { computePoints, computeProportionalScale, formatShareText, getScore } from '../engine/game';
   import type { DailyChallenge, GameState, PlayerStats } from '../engine/types';
   import NextGamesStrip from '../../../components/NextGamesStrip.svelte';
   import type { GameId } from '../../../lib/games';
@@ -22,7 +22,9 @@
   let activeDotId = $state<string | null>(null);
 
   const isFinished = $derived(game.status !== 'playing');
+  const isExpert = $derived(game.mode === 'expert');
   const score = $derived(getScore(game));
+  const points = $derived(computePoints(game));
   const winRate = $derived(
     stats.gamesPlayed > 0 ? Math.round((stats.gamesWon / stats.gamesPlayed) * 100) : 0
   );
@@ -98,7 +100,7 @@
         <div>
           <h2 id="result-title" class="modal-title">
             {#if isFinished}
-              {game.status === 'won' ? 'Bilan du jour' : 'Partie terminée'} — Calibre #{challenge.dayNumber}
+              {game.status === 'won' ? 'Bilan du jour' : 'Partie terminée'} — Calibre #{challenge.dayNumber}{isExpert ? ' ⚡ Expert' : ''}
             {:else}
               Vos statistiques
             {/if}
@@ -114,6 +116,9 @@
         <div class="result-summary-row">
           <div>
             <div class="result-score-big">{score} / {DECK_SIZE}</div>
+            <div style="font-family: var(--font-mono); font-size: 0.85rem; font-weight: 700; color: var(--accent); margin-bottom: 4px;">
+              {points} pts {isExpert ? '(Expert ×2)' : ''}
+            </div>
             <div class="result-grid-emojis" aria-label="Grille de résultats">{emojiRow}</div>
           </div>
 

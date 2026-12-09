@@ -18,8 +18,11 @@ export interface PlacementEvaluation {
   nextPlaced: Place[];
 }
 
+export type GameMode = 'classic' | 'expert';
+
 export interface DailyGameState {
   dateKey: string;
+  mode?: GameMode;
   placedIds: string[];
   records: PlacementRecord[];
   livesRemaining: number;
@@ -89,7 +92,10 @@ export function evaluatePlacement(
   };
 }
 
-export function computeScore(records: readonly PlacementRecord[]): {
+export function computeScore(
+  records: readonly PlacementRecord[],
+  mode: GameMode = 'classic'
+): {
   correctCount: number;
   totalAttempts: number;
   isPerfect: boolean;
@@ -97,7 +103,8 @@ export function computeScore(records: readonly PlacementRecord[]): {
 } {
   const correctCount = records.filter((r) => r.isCorrect).length;
   const isPerfect = records.length === CARDS_PER_DAY && correctCount === CARDS_PER_DAY;
-  const points = correctCount + (isPerfect ? 2 : 0);
+  const basePoints = correctCount + (isPerfect ? 2 : 0);
+  const points = mode === 'expert' ? basePoints * 2 : basePoints;
   return {
     correctCount,
     totalAttempts: records.length,
@@ -168,7 +175,8 @@ export function buildShareText(
 ): string {
   const puzzleNum = getPuzzleNumber(state.dateKey);
   const shortDate = formatShortFrenchDate(state.dateKey);
-  const { correctCount, isPerfect } = computeScore(state.records);
+  const mode: GameMode = state.mode === 'expert' ? 'expert' : 'classic';
+  const { correctCount, isPerfect, points } = computeScore(state.records, mode);
 
   const squares: string[] = [];
   for (let i = 0; i < CARDS_PER_DAY; i += 1) {
@@ -181,10 +189,18 @@ export function buildShareText(
   }
 
   const livesDisplay = '❤️'.repeat(state.livesRemaining) + '🖤'.repeat(MAX_LIVES - state.livesRemaining);
-  const header = `🧭 Méridien #${puzzleNum} (${shortDate})`;
-  const scoreLine = isPerfect
-    ? `Score : ${correctCount}/${CARDS_PER_DAY} · Sans-faute ✨`
-    : `Score : ${correctCount}/${CARDS_PER_DAY} · ${livesDisplay}`;
+  const header =
+    mode === 'expert'
+      ? `🧭 Méridien #${puzzleNum} ⚡ Expert (${shortDate})`
+      : `🧭 Méridien #${puzzleNum} (${shortDate})`;
+  const scoreLine =
+    mode === 'expert'
+      ? isPerfect
+        ? `Score : ${correctCount}/${CARDS_PER_DAY} · ${points} pts · Sans-faute ✨`
+        : `Score : ${correctCount}/${CARDS_PER_DAY} · ${points} pts · ${livesDisplay}`
+      : isPerfect
+        ? `Score : ${correctCount}/${CARDS_PER_DAY} · Sans-faute ✨`
+        : `Score : ${correctCount}/${CARDS_PER_DAY} · ${livesDisplay}`;
 
   const lines = [header, scoreLine, squares.join('')];
   if (siteUrl && siteUrl.trim().length > 0) {

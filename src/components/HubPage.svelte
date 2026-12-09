@@ -145,6 +145,9 @@
             </div>
 
             <div class="card-badges">
+              {#if summary.isExpert}
+                <span class="streak-pill" title="Mode Expert">⚡ Expert</span>
+              {/if}
               {#if summary.streak > 0}
                 <span class="streak-pill" title="Série en cours">
                   🔥 {summary.streak}
