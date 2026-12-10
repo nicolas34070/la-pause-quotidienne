@@ -239,11 +239,14 @@
     {onGoHome}
     {onToggleTheme}
     onOpenHelp={() => (showHelpModal = true)}
-    onOpenStats={() => (showResultModal = true)}
+    onOpenStats={modeChosen ? () => (showResultModal = true) : undefined}
   >
     {#snippet extra()}
       {#if modeChosen && mode === 'expert'}
-        <span class="expert-chip">⚡ Expert ×2</span>
+        <span class="expert-chip" title="Mode Expert (points ×2)">
+          <span class="expert-chip-full">⚡ Expert ×2</span>
+          <span class="expert-chip-short" aria-hidden="true">⚡×2</span>
+        </span>
       {/if}
     {/snippet}
   </GameHeader>
@@ -345,5 +348,23 @@
     background: color-mix(in srgb, var(--brand-accent) 14%, transparent);
     color: var(--brand-accent);
     border: 1px solid color-mix(in srgb, var(--brand-accent) 34%, transparent);
+  }
+  .expert-chip-short {
+    display: none;
+  }
+
+  @media (max-width: 640px) {
+    .expert-chip-full {
+      display: none;
+    }
+
+    .expert-chip-short {
+      display: inline;
+    }
+
+    .expert-chip {
+      padding: 3px 6px;
+      font-size: 0.7rem;
+    }
   }
 </style>

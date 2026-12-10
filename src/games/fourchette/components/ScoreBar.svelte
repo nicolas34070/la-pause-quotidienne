@@ -8,6 +8,7 @@
     results: readonly QuestionResult[];
     totalScore: number;
     mode?: GameMode;
+    onSelectQuestion?: (index: number) => void;
   }
 
   let {
@@ -16,6 +17,7 @@
     results,
     totalScore,
     mode = 'classic',
+    onSelectQuestion,
   }: Props = $props();
 
   const maxDailyScore = $derived(getMaxDailyScore(mode));
@@ -27,30 +29,58 @@
     {#each slots as idx (idx)}
       {@const res = results[idx]}
       {@const isCurrent = idx === currentIndex && !res}
-      <div
-        role="listitem"
-        class="segment"
-        class:current={isCurrent}
-        class:hit={res?.hit === true}
-        class:bull={res?.hit === true && res.score >= 16}
-        class:miss={res?.hit === false}
-        aria-label={res
-          ? `Question ${idx + 1} : ${res.hit ? `${res.score} points` : 'manquée'}`
-          : isCurrent
-            ? `Question ${idx + 1} en cours`
-            : `Question ${idx + 1} à venir`}
-      >
-        <span class="seg-index tabular">Q{idx + 1}</span>
-        <span class="seg-score tabular">
-          {#if res}
-            {res.hit ? `+${res.score}` : '0'}
-          {:else if isCurrent}
-            •••
-          {:else}
-            —
-          {/if}
-        </span>
-      </div>
+      {@const isViewing = idx === currentIndex}
+      {@const canSelect = Boolean(onSelectQuestion && (res !== undefined || idx === results.length))}
+      {#if canSelect}
+        <button
+          type="button"
+          class="segment clickable"
+          class:current={isCurrent}
+          class:viewing={isViewing && res !== undefined}
+          class:hit={res?.hit === true}
+          class:bull={res?.hit === true && res.score >= 16}
+          class:miss={res?.hit === false}
+          aria-current={isViewing ? 'step' : undefined}
+          aria-label={res
+            ? `Revoir la question ${idx + 1} : ${res.hit ? `${res.score} points` : 'manquée'}`
+            : `Question ${idx + 1} en cours`}
+          onclick={() => onSelectQuestion?.(idx)}
+        >
+          <span class="seg-index tabular">Q{idx + 1}</span>
+          <span class="seg-score tabular">
+            {#if res}
+              {res.hit ? `+${res.score}` : '0'}
+            {:else}
+              •••
+            {/if}
+          </span>
+        </button>
+      {:else}
+        <div
+          role="listitem"
+          class="segment"
+          class:current={isCurrent}
+          class:hit={res?.hit === true}
+          class:bull={res?.hit === true && res.score >= 16}
+          class:miss={res?.hit === false}
+          aria-label={res
+            ? `Question ${idx + 1} : ${res.hit ? `${res.score} points` : 'manquée'}`
+            : isCurrent
+              ? `Question ${idx + 1} en cours`
+              : `Question ${idx + 1} à venir`}
+        >
+          <span class="seg-index tabular">Q{idx + 1}</span>
+          <span class="seg-score tabular">
+            {#if res}
+              {res.hit ? `+${res.score}` : '0'}
+            {:else if isCurrent}
+              •••
+            {:else}
+              —
+            {/if}
+          </span>
+        </div>
+      {/if}
     {/each}
   </div>
 
@@ -87,7 +117,20 @@
     border-radius: 10px;
     border: 1px solid var(--border);
     background: var(--bg-elevated);
-    transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
+    color: var(--ink);
+    transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .segment.clickable {
+    cursor: pointer;
+  }
+
+  .segment.clickable:hover {
+    transform: translateY(-1px);
+  }
+
+  .segment.viewing {
+    box-shadow: 0 0 0 2px var(--accent-ring);
   }
 
   .segment.current {

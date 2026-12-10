@@ -46,6 +46,16 @@
           Réussissez les {CARDS_PER_DAY} placements sans aucune erreur pour décrocher le bonus
           <strong>Sans-faute</strong>.
         </li>
+        <li>
+          Cliquez sur un lieu déjà posé (ou touchez un repère sur la carte) pour lire son anecdote.
+        </li>
+      </ul>
+
+      <h3 class="section-heading">Mode ⚡ Expert ×2</h3>
+      <ul>
+        <li>Le planisphère et les latitudes chiffrées sont masqués pendant toute la partie.</li>
+        <li>Les points sont doublés (jusqu’à 200 pts).</li>
+        <li>À la fin de la partie, toutes les latitudes et le planisphère sont révélés.</li>
       </ul>
 
       <h3 class="section-heading">Raccourcis clavier</h3>

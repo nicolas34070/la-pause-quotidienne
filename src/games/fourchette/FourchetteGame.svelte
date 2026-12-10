@@ -144,24 +144,81 @@
     }
   }
 
+  function handleSelectQuestion(idx: number): void {
+    if (!progress) return;
+    if (idx < 0 || idx >= dailyQuestions.length || idx > progress.results.length) return;
+    const targetQ = dailyQuestions[idx]!;
+    const existing = progress.results[idx];
+    currentIndex = idx;
+    if (existing) {
+      minVal = existing.min;
+      maxVal = existing.max;
+    } else {
+      const [initMin, initMax] = getInitialRange(
+        targetQ.minBound,
+        targetQ.maxBound,
+        targetQ.step,
+        activeMode,
+      );
+      minVal = initMin;
+      maxVal = initMax;
+    }
+  }
+
   function handleNext(): void {
     if (isLastQuestion) {
       showResults = true;
       return;
     }
-    const nextIdx = currentIndex + 1;
-    const nextQ = dailyQuestions[nextIdx]!;
-    const [initMin, initMax] = getInitialRange(
-      nextQ.minBound,
-      nextQ.maxBound,
-      nextQ.step,
-      activeMode,
-    );
-    currentIndex = nextIdx;
-    minVal = initMin;
-    maxVal = initMax;
+    handleSelectQuestion(currentIndex + 1);
+  }
+
+  function handleKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      if (showHelp) {
+        event.preventDefault();
+        handleCloseHelp();
+      } else if (showResults) {
+        event.preventDefault();
+        showResults = false;
+      }
+      return;
+    }
+
+    const target = event.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
+        target.isContentEditable)
+    ) {
+      return;
+    }
+
+    if (showHelp || showResults) return;
+
+    if (event.key === '?') {
+      event.preventDefault();
+      showHelp = true;
+      return;
+    }
+
+    if (!progress) return;
+
+    if (event.key === 'Enter') {
+      if (target && target.tagName === 'BUTTON') return;
+      event.preventDefault();
+      if (currentResult) {
+        handleNext();
+      } else {
+        handleSubmitGuess();
+      }
+    }
   }
 </script>
+
+<svelte:window onkeydown={handleKeydown} />
 
 <div class="lpq-shell" data-game="fourchette">
   <GameHeader
@@ -172,11 +229,14 @@
     {onGoHome}
     {onToggleTheme}
     onOpenHelp={() => (showHelp = true)}
-    onOpenStats={() => (showResults = true)}
+    onOpenStats={progress ? () => (showResults = true) : undefined}
   >
     {#snippet extra()}
       {#if progress && activeMode === 'expert'}
-        <span class="expert-chip">⚡ Expert ×2</span>
+        <span class="expert-chip" title="Mode Expert (points ×2)">
+          <span class="expert-chip-full">⚡ Expert ×2</span>
+          <span class="expert-chip-short" aria-hidden="true">⚡×2</span>
+        </span>
       {/if}
     {/snippet}
   </GameHeader>
@@ -214,6 +274,7 @@
         results={progress.results}
         totalScore={progress.totalScore}
         mode={activeMode}
+        onSelectQuestion={handleSelectQuestion}
       />
 
       <QuestionCard
@@ -275,6 +336,25 @@
     border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
   }
 
+  .expert-chip-short {
+    display: none;
+  }
+
+  @media (max-width: 640px) {
+    .expert-chip-full {
+      display: none;
+    }
+
+    .expert-chip-short {
+      display: inline;
+    }
+
+    .expert-chip {
+      padding: 3px 6px;
+      font-size: 0.7rem;
+    }
+  }
+
   .main-content {
     flex: 1;
     width: 100%;
@@ -299,7 +379,26 @@
   }
 
   @media (max-width: 480px) {
-    .main-content {
+    .expert-chip-short {
+    display: none;
+  }
+
+  @media (max-width: 640px) {
+    .expert-chip-full {
+      display: none;
+    }
+
+    .expert-chip-short {
+      display: inline;
+    }
+
+    .expert-chip {
+      padding: 3px 6px;
+      font-size: 0.7rem;
+    }
+  }
+
+  .main-content {
       padding: 14px 12px 28px;
     }
   }

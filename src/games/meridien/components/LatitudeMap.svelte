@@ -24,6 +24,7 @@
   }: Props = $props();
 
   let expanded = $state(false);
+  let pinnedPlaceId = $state<string | null>(null);
 
   const recordMap = $derived(new Map(records.map((r) => [r.placeId, r])));
 
@@ -43,11 +44,15 @@
     return rec.isCorrect ? 'var(--success)' : 'var(--danger)';
   }
 
-  const activePlaceId = $derived(hoveredPlaceId ?? latestPlacedId);
+  const activePlaceId = $derived(hoveredPlaceId ?? pinnedPlaceId ?? latestPlacedId);
 
   const activePlace = $derived(
     activePlaceId ? placed.find((p) => p.id === activePlaceId) ?? null : null
   );
+
+  function handleTogglePin(placeId: string): void {
+    pinnedPlaceId = pinnedPlaceId === placeId ? null : placeId;
+  }
 
   function handleWindowKeydown(event: KeyboardEvent): void {
     if (expanded && event.key === 'Escape') {
@@ -151,10 +156,21 @@
       {@const isHighlighted = place.id === activePlaceId}
       {@const isDimmed = hoveredPlaceId !== null && place.id !== hoveredPlaceId}
       {@const alignRight = x > 280}
+      <!-- svelte-ignore a11y_click_events_have_key_events -->
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
       <g
-        role="presentation"
+        role="button"
+        tabindex="0"
+        aria-label={`${place.name}, ${formatLatitude(place.lat)}`}
         onmouseenter={() => onHoverPlace(place.id)}
         onmouseleave={() => onHoverPlace(null)}
+        onclick={() => handleTogglePin(place.id)}
+        onkeydown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleTogglePin(place.id);
+          }
+        }}
         style="cursor: pointer;"
       >
         <line
@@ -166,6 +182,8 @@
           stroke-width={isHighlighted ? (isLarge ? '0.95' : '1.3') : '0.55'}
           opacity={isHighlighted ? '0.9' : isDimmed ? '0.18' : '0.4'}
         />
+        <!-- Generous invisible touch target for mobile tapping -->
+        <circle cx={x} cy={y} r={isLarge ? '7.5' : '9'} fill="transparent" />
         {#if isHighlighted}
           <circle cx={x} cy={y} r={isLarge ? '5.2' : '6.2'} fill={color} opacity="0.24" />
         {/if}

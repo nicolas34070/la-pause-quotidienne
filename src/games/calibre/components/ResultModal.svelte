@@ -3,6 +3,7 @@
   import { computePoints, computeProportionalScale, formatShareText, getScore } from '../engine/game';
   import type { DailyChallenge, GameState, PlayerStats } from '../engine/types';
   import NextGamesStrip from '../../../components/NextGamesStrip.svelte';
+  import { getLocalCountdown } from '../../../lib/countdown';
   import type { GameId } from '../../../lib/games';
 
   interface Props {
@@ -20,8 +21,22 @@
 
   let copied = $state(false);
   let activeDotId = $state<string | null>(null);
+  let countdown = $state('');
+  let nextDayReady = $state(false);
 
   const isFinished = $derived(game.status !== 'playing');
+
+  $effect(() => {
+    if (!open || !isFinished) return;
+    const tick = (): void => {
+      const next = getLocalCountdown(challenge.dateKey);
+      countdown = next.countdown;
+      nextDayReady = next.nextDayReady;
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  });
   const isExpert = $derived(game.mode === 'expert');
   const score = $derived(getScore(game));
   const points = $derived(computePoints(game));
@@ -220,6 +235,18 @@
             {/each}
           </ol>
         </div>
+
+        <div class="calibre-countdown">
+          {#if nextDayReady}
+            <span>Nouveau Calibre disponible</span>
+            <button type="button" class="btn-primary" onclick={() => window.location.reload()}>
+              Jouer maintenant
+            </button>
+          {:else}
+            <span>Prochain Calibre dans</span>
+            <strong class="calibre-countdown-val">{countdown}</strong>
+          {/if}
+        </div>
       {:else}
         <p style="margin: 0; font-size: 0.88rem; color: var(--ink-muted);">
           Terminez la partie du jour pour révéler l’échelle complète, les écarts proportionnels et
@@ -231,3 +258,24 @@
     </div>
   </div>
 {/if}
+
+<style>
+  .calibre-countdown {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 0.86rem;
+    color: var(--ink-muted);
+  }
+
+  .calibre-countdown-val {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 1rem;
+    color: var(--ink);
+  }
+</style>

@@ -13,7 +13,7 @@
     onGoHome: () => void;
     onToggleTheme: () => void;
     onOpenHelp: () => void;
-    onOpenStats: () => void;
+    onOpenStats?: () => void;
   }
 
   let {
@@ -69,19 +69,21 @@
       {/if}
 
       <div class="header-actions">
-        <button
-          type="button"
-          class="lpq-icon-btn"
-          onclick={onOpenStats}
-          aria-label="Voir le bilan et les statistiques"
-          title="Bilan & statistiques"
-        >
-          <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 16V10" />
-            <path d="M10 16V4" />
-            <path d="M16 16V7" />
-          </svg>
-        </button>
+        {#if onOpenStats}
+          <button
+            type="button"
+            class="lpq-icon-btn"
+            onclick={onOpenStats}
+            aria-label="Voir le bilan et les statistiques"
+            title="Bilan & statistiques"
+          >
+            <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 16V10" />
+              <path d="M10 16V4" />
+              <path d="M16 16V7" />
+            </svg>
+          </button>
+        {/if}
 
         <button
           type="button"

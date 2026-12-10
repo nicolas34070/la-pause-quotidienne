@@ -479,12 +479,36 @@ kbd {
   margin-left: 6px;
 }
 
+.placed-meta-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .placed-lat {
   font-family: var(--font-mono);
   font-size: 0.83rem;
   font-weight: 700;
   color: var(--ink);
   white-space: nowrap;
+}
+
+.placed-chevron {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  opacity: 0.65;
+  transition: transform 0.16s ease, opacity 0.16s ease;
+  display: inline-block;
+}
+
+.placed-card:hover .placed-chevron {
+  opacity: 1;
+}
+
+.placed-chevron.expanded {
+  transform: rotate(90deg);
+  opacity: 1;
+  color: var(--accent);
 }
 
 .placed-note {
@@ -663,6 +687,40 @@ kbd {
   margin: 4px 0 12px;
   color: var(--ink-muted);
   font-size: 0.9rem;
+}
+
+.result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.meridien-countdown {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.86rem;
+  color: var(--ink-muted);
+}
+
+.meridien-countdown-val {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1rem;
+  color: var(--ink);
+}
+
+.stats-in-progress-note {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--ink-muted);
+  text-align: center;
 }
 
 .share-btn {

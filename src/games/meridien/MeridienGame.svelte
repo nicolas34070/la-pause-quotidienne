@@ -87,6 +87,7 @@
   );
 
   const isPlaying = $derived(gameState?.status === 'playing');
+  const showMap = $derived(!isExpert || !isPlaying);
 
   const currentPlace = $derived<Place | null>(
     gameState && isPlaying ? (puzzle.queue[gameState.records.length] ?? null) : null,
@@ -173,7 +174,9 @@
     if (nextStatus !== 'playing') {
       stats = recordCompletedGame(stats, nextState);
       void syncTodayScoresToServer(dateKey);
-      showResults = true;
+      setTimeout(() => {
+        showResults = true;
+      }, 600);
     }
   }
 
@@ -184,12 +187,18 @@
       return;
     }
 
-    if (showHelp || showResults || !gameState || !isPlaying || !currentPlace) {
+    const target = event.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
       return;
     }
 
-    const target = event.target as HTMLElement | null;
-    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+    if (event.key === '?' && !showHelp && !showResults) {
+      event.preventDefault();
+      showHelp = true;
+      return;
+    }
+
+    if (showHelp || showResults || !gameState || !isPlaying || !currentPlace) {
       return;
     }
 
@@ -224,12 +233,15 @@
     {onGoHome}
     {onToggleTheme}
     onOpenHelp={() => (showHelp = true)}
-    onOpenStats={() => (showResults = true)}
+    onOpenStats={gameState ? () => (showResults = true) : undefined}
   >
     {#snippet extra()}
       {#if gameState}
         {#if isExpert}
-          <span class="expert-chip">⚡ Expert ×2</span>
+          <span class="expert-chip" title="Mode Expert (points ×2)">
+            <span class="expert-chip-full">⚡ Expert ×2</span>
+            <span class="expert-chip-short" aria-hidden="true">⚡×2</span>
+          </span>
         {/if}
         <span
           class="meridien-hud"
@@ -277,7 +289,7 @@
     />
   {:else}
     <div class="app-shell">
-      <main class="workspace" class:expert-solo={isExpert}>
+      <main class="workspace" class:expert-solo={!showMap}>
         <div>
           {#if isPlaying && currentPlace}
             <section class="candidate-panel" aria-live="polite">
@@ -365,7 +377,7 @@
           />
         </div>
 
-        {#if !isExpert}
+        {#if showMap}
           <LatitudeMap
             placed={placedPlaces}
             anchorId={puzzle.anchor.id}
@@ -412,6 +424,10 @@
     background: var(--accent-soft);
     color: var(--accent);
     border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+  }
+
+  .expert-chip-short {
+    display: none;
   }
 
   .workspace.expert-solo {
@@ -462,10 +478,19 @@
   }
 
   @media (max-width: 640px) {
-    .expert-chip,
+    .expert-chip-full,
     .hud-progress,
     .hud-sep {
       display: none;
+    }
+
+    .expert-chip-short {
+      display: inline;
+    }
+
+    .expert-chip {
+      padding: 3px 6px;
+      font-size: 0.7rem;
     }
 
     .meridien-hud {

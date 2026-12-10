@@ -10,6 +10,7 @@
   import type { Place } from '../engine/schema';
   import type { PlayerStats } from '../engine/storage';
   import NextGamesStrip from '../../../components/NextGamesStrip.svelte';
+  import { getLocalCountdown } from '../../../lib/countdown';
   import type { GameId } from '../../../lib/games';
 
   interface Props {
@@ -39,12 +40,27 @@
   }: Props = $props();
 
   let copied = $state(false);
+  let countdown = $state('');
+  let nextDayReady = $state(false);
 
+  const isFinished = $derived(gameState.status !== 'playing');
   const mode = $derived(gameState.mode === 'expert' ? 'expert' : 'classic');
   const scoreInfo = $derived(computeScore(gameState.records, mode));
-  const facts = $derived(computeSurprisingFacts(allDailyPlaces));
-  const sortedPlaces = $derived([...allDailyPlaces].sort((a, b) => b.lat - a.lat));
+  const facts = $derived(isFinished ? computeSurprisingFacts(allDailyPlaces) : []);
+  const sortedPlaces = $derived(isFinished ? [...allDailyPlaces].sort((a, b) => b.lat - a.lat) : []);
   const recordMap = $derived(new Map(gameState.records.map((r) => [r.placeId, r])));
+
+  $effect(() => {
+    if (!open || !isFinished) return;
+    const tick = (): void => {
+      const next = getLocalCountdown(gameState.dateKey);
+      countdown = next.countdown;
+      nextDayReady = next.nextDayReady;
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  });
 
   const winRate = $derived(
     stats.gamesPlayed > 0 ? Math.round((stats.gamesWon / stats.gamesPlayed) * 100) : 0
@@ -98,28 +114,39 @@
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="result-title">
       <div class="modal-head">
         <h2 id="result-title">
-          Défi #{puzzleNumber}{mode === 'expert' ? ' ⚡ Expert' : ''} · {formattedDate}
+          {#if isFinished}
+            Défi #{puzzleNumber}{mode === 'expert' ? ' ⚡ Expert' : ''} · {formattedDate}
+          {:else}
+            Vos statistiques
+          {/if}
         </h2>
         <button type="button" class="close-btn" onclick={onClose} aria-label="Fermer">×</button>
       </div>
 
-      <div class="result-hero">
-        <p class="result-score">
-          {scoreInfo.correctCount} / {CARDS_PER_DAY}
-        </p>
-        <p class="result-subtitle">
-          {#if scoreInfo.isPerfect}
-            Sans-faute parfait ! ({scoreInfo.points} pts{mode === 'expert' ? ' · Expert ×2' : ''})
-          {:else if gameState.status === 'won'}
-            Bravo, axe complété ({scoreInfo.points} pts{mode === 'expert' ? ' · Expert ×2' : ''}) · {gameState.livesRemaining} vie{gameState.livesRemaining > 1 ? 's' : ''} restante{gameState.livesRemaining > 1 ? 's' : ''}.
-          {:else}
-            Vies épuisées ({scoreInfo.points} pts) — rendez-vous demain pour un nouveau méridien !
-          {/if}
-        </p>
-        <button type="button" class="share-btn" onclick={handleCopyShare}>
-          {copied ? '✓ Copié dans le presse-papiers !' : 'Partager le résultat (sans spoiler)'}
-        </button>
-      </div>
+      {#if isFinished}
+        <div class="result-hero">
+          <p class="result-score">
+            {scoreInfo.correctCount} / {CARDS_PER_DAY}
+          </p>
+          <p class="result-subtitle">
+            {#if scoreInfo.isPerfect}
+              Sans-faute parfait ! ({scoreInfo.points} pts{mode === 'expert' ? ' · Expert ×2' : ''})
+            {:else if gameState.status === 'won'}
+              Bravo, axe complété ({scoreInfo.points} pts{mode === 'expert' ? ' · Expert ×2' : ''}) · {gameState.livesRemaining} vie{gameState.livesRemaining > 1 ? 's' : ''} restante{gameState.livesRemaining > 1 ? 's' : ''}.
+            {:else}
+              Vies épuisées ({scoreInfo.points} pts) — rendez-vous demain pour un nouveau méridien !
+            {/if}
+          </p>
+          <div class="result-actions">
+            <button type="button" class="share-btn" onclick={handleCopyShare}>
+              {copied ? '✓ Copié dans le presse-papiers !' : 'Partager le résultat (sans spoiler)'}
+            </button>
+            <button type="button" class="icon-btn" onclick={onClose}>
+              🗺️ Voir le planisphère
+            </button>
+          </div>
+        </div>
+      {/if}
 
       <div class="stats-grid" aria-label="Vos statistiques">
         <div class="stat-box">
@@ -140,31 +167,49 @@
         </div>
       </div>
 
-      {#if facts.length > 0}
-        <h3 class="section-heading">Repères & faits surprenants</h3>
-        <div class="facts-list">
-          {#each facts as fact}
-            <div class="fact-item">
-              <strong>{fact.title}</strong>
-              {fact.text}
+      {#if isFinished}
+        {#if facts.length > 0}
+          <h3 class="section-heading">Repères & faits surprenants</h3>
+          <div class="facts-list">
+            {#each facts as fact}
+              <div class="fact-item">
+                <strong>{fact.title}</strong>
+                {fact.text}
+              </div>
+            {/each}
+          </div>
+        {/if}
+
+        <h3 class="section-heading">Classement complet (Nord → Sud)</h3>
+        <div class="recap-list">
+          {#each sortedPlaces as place (place.id)}
+            <div class="recap-row">
+              <div>
+                <span aria-hidden="true">{placeBadge(place.id)}</span>
+                <strong>{place.name}</strong>
+                <span class="placed-country">{place.country}</span>
+              </div>
+              <span class="placed-lat">{formatLatitude(place.lat)}</span>
             </div>
           {/each}
         </div>
-      {/if}
 
-      <h3 class="section-heading">Classement complet (Nord → Sud)</h3>
-      <div class="recap-list">
-        {#each sortedPlaces as place (place.id)}
-          <div class="recap-row">
-            <div>
-              <span aria-hidden="true">{placeBadge(place.id)}</span>
-              <strong>{place.name}</strong>
-              <span class="placed-country">{place.country}</span>
-            </div>
-            <span class="placed-lat">{formatLatitude(place.lat)}</span>
-          </div>
-        {/each}
-      </div>
+        <div class="meridien-countdown">
+          {#if nextDayReady}
+            <span>Nouveau Méridien disponible</span>
+            <button type="button" class="icon-btn primary" onclick={() => window.location.reload()}>
+              Jouer maintenant
+            </button>
+          {:else}
+            <span>Prochain Méridien dans</span>
+            <strong class="meridien-countdown-val">{countdown}</strong>
+          {/if}
+        </div>
+      {:else}
+        <p class="stats-in-progress-note">
+          Terminez la partie du jour pour révéler le classement complet, le planisphère et partager votre score.
+        </p>
+      {/if}
 
       <NextGamesStrip currentGameId="meridien" {onNavigateGame} {onGoHome} />
     </div>

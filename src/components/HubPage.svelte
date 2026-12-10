@@ -8,6 +8,7 @@
   } from '../lib/dailySummary';
   import type { PlayerProfile } from '../lib/leaderboard';
   import type { ThemeMode } from '../lib/theme';
+  import { getLocalCountdown } from '../lib/countdown';
   import AppFooter from './AppFooter.svelte';
 
   interface Props {
@@ -39,6 +40,28 @@
   );
 
   let copiedGlobal = $state(false);
+  let countdown = $state('');
+  let nextDayReady = $state(false);
+
+  const initialDateKey = (() => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  })();
+
+  $effect(() => {
+    if (nextUnplayed) return;
+    const tick = (): void => {
+      const next = getLocalCountdown(initialDateKey);
+      countdown = next.countdown;
+      nextDayReady = next.nextDayReady;
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  });
 
   async function handleShareGlobal(): Promise<void> {
     const siteUrl =
@@ -164,6 +187,20 @@
             </button>
           {/if}
         </div>
+
+        {#if !nextUnplayed}
+          <div class="hub-countdown" aria-live="polite">
+            {#if nextDayReady}
+              <span>Les nouveaux défis du jour sont prêts !</span>
+              <button type="button" class="countdown-reload-btn" onclick={() => window.location.reload()}>
+                Charger les nouveaux défis
+              </button>
+            {:else}
+              <span>Prochains défis dans</span>
+              <strong class="hub-countdown-val">{countdown}</strong>
+            {/if}
+          </div>
+        {/if}
       </div>
     </section>
 
@@ -437,6 +474,35 @@
     color: var(--good);
     font-size: 0.88rem;
     font-weight: 600;
+  }
+
+  .hub-countdown {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.82rem;
+    color: var(--ink-muted);
+  }
+
+  .hub-countdown-val {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.9rem;
+    color: var(--ink);
+  }
+
+  .countdown-reload-btn {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-elevated);
+    color: var(--ink);
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+
+  .countdown-reload-btn:hover {
+    background: var(--surface-hover);
   }
 
   .games-grid {

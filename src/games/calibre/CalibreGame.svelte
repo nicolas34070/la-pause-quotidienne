@@ -136,12 +136,15 @@
     {onGoHome}
     {onToggleTheme}
     onOpenHelp={() => (showHelp = true)}
-    onOpenStats={() => (showResult = true)}
+    onOpenStats={game ? () => (showResult = true) : undefined}
   >
     {#snippet extra()}
       {#if game}
         {#if game.mode === 'expert'}
-          <span class="expert-chip">⚡ Expert ×2</span>
+          <span class="expert-chip" title="Mode Expert (points ×2)">
+            <span class="expert-chip-full">⚡ Expert ×2</span>
+            <span class="expert-chip-short" aria-hidden="true">⚡×2</span>
+          </span>
         {/if}
         <span
           class="calibre-lives"
@@ -235,6 +238,10 @@
     border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
   }
 
+  .expert-chip-short {
+    display: none;
+  }
+
   .calibre-lives {
     display: inline-flex;
     align-items: center;
@@ -257,8 +264,17 @@
   }
 
   @media (max-width: 640px) {
-    .expert-chip {
+    .expert-chip-full {
       display: none;
+    }
+
+    .expert-chip-short {
+      display: inline;
+    }
+
+    .expert-chip {
+      padding: 3px 6px;
+      font-size: 0.7rem;
     }
   }
 </style>

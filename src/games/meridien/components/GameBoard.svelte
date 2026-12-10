@@ -111,12 +111,22 @@
           <span class="placed-name">{place.name}</span>
           <span class="placed-country">{place.country}</span>
         </div>
-        <span class="placed-lat">
-          {#if hideLatitudes && status !== 'anchor'}
-            •••
-          {:else}
-            {formatLatitude(place.lat)}
-          {/if}
+        <span class="placed-meta-right">
+          <span class="placed-lat">
+            {#if hideLatitudes && status !== 'anchor'}
+              •••
+            {:else}
+              {formatLatitude(place.lat)}
+            {/if}
+          </span>
+          <span
+            class="placed-chevron"
+            class:expanded={expandedPlaceId === place.id}
+            aria-hidden="true"
+            title="Voir l'anecdote"
+          >
+            ▸
+          </span>
         </span>
         {#if expandedPlaceId === place.id}
           <p class="placed-note">{place.note}</p>
