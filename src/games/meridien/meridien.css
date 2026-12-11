@@ -697,6 +697,27 @@ kbd {
   gap: 8px;
 }
 
+.map-view-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.map-view-btn:hover {
+  background: var(--bg-subtle);
+  border-color: var(--ink-muted);
+}
+
 .meridien-countdown {
   margin-top: 16px;
   padding-top: 12px;

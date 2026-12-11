@@ -43,7 +43,7 @@
           {#if game.status === 'won'}
             Bravo ! Consultez l’échelle proportionnelle et partagez votre grille.
           {:else}
-            Trois erreurs atteintes. Découvrez l’échelle complète du jour.
+            {game.maxLives === 2 ? 'Deux' : 'Trois'} erreurs atteintes. Découvrez l’échelle complète du jour.
           {/if}
         </p>
       </div>

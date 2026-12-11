@@ -141,7 +141,7 @@
             <button type="button" class="share-btn" onclick={handleCopyShare}>
               {copied ? '✓ Copié dans le presse-papiers !' : 'Partager le résultat (sans spoiler)'}
             </button>
-            <button type="button" class="icon-btn" onclick={onClose}>
+            <button type="button" class="map-view-btn" onclick={onClose}>
               🗺️ Voir le planisphère
             </button>
           </div>
@@ -197,7 +197,7 @@
         <div class="meridien-countdown">
           {#if nextDayReady}
             <span>Nouveau Méridien disponible</span>
-            <button type="button" class="icon-btn primary" onclick={() => window.location.reload()}>
+            <button type="button" class="map-view-btn" onclick={() => window.location.reload()}>
               Jouer maintenant
             </button>
           {:else}

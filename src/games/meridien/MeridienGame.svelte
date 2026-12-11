@@ -135,12 +135,13 @@
 
   function handlePlaceAt(slotIndex: number): void {
     if (!gameState || !isPlaying || !currentPlace) return;
+    const placed = currentPlace;
 
-    const evaluation = evaluatePlacement(placedPlaces, currentPlace, slotIndex);
+    const evaluation = evaluatePlacement(placedPlaces, placed, slotIndex);
     const nextRecords = [
       ...gameState.records,
       {
-        placeId: currentPlace.id,
+        placeId: placed.id,
         isCorrect: evaluation.isCorrect,
         chosenIndex: evaluation.chosenIndex,
         correctIndex: evaluation.correctIndex,
@@ -167,8 +168,8 @@
     };
 
     gameState = nextState;
-    latestPlacedId = currentPlace.id;
-    feedback = { isCorrect: evaluation.isCorrect, place: currentPlace };
+    latestPlacedId = placed.id;
+    feedback = { isCorrect: evaluation.isCorrect, place: placed };
     selectedSlot = Math.min(evaluation.correctIndex, evaluation.nextPlaced.length);
 
     if (nextStatus !== 'playing') {
@@ -494,7 +495,12 @@
     }
 
     .meridien-hud {
-      padding: 4px 7px;
+      padding: 3px 6px;
+      gap: 4px;
+    }
+
+    .life-heart {
+      font-size: 0.78rem;
     }
   }
 </style>

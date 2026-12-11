@@ -275,4 +275,38 @@
       gap: 6px;
     }
   }
+
+  @media (max-width: 480px) {
+    .header-inner {
+      padding: 8px 10px;
+      gap: 6px;
+    }
+
+    .edition-badge,
+    .game-dot {
+      display: none;
+    }
+
+    .header-left {
+      gap: 6px;
+    }
+
+    .home-btn {
+      width: 30px;
+      height: 30px;
+    }
+
+    .game-title {
+      font-size: 1.05rem;
+    }
+
+    .header-actions {
+      gap: 4px;
+    }
+
+    .header-actions :global(.lpq-icon-btn) {
+      width: 30px;
+      height: 30px;
+    }
+  }
 </style>
