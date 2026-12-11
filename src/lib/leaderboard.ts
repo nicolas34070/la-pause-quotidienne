@@ -19,7 +19,6 @@ export type LeaderboardGameFilter = 'all' | GameId;
 
 export interface LeaderboardEntry {
   rank: number;
-  playerId: string;
   pseudo: string;
   totalPoints: number;
   gamesCount: number;
@@ -34,6 +33,15 @@ export interface LeaderboardResponse {
   dateRange: { start: string; end: string };
   league: { id: string; code: string; name: string } | null;
   entries: LeaderboardEntry[];
+  me: LeaderboardEntry | null;
+}
+
+export interface ServerTodayScore {
+  gameId: GameId;
+  mode: 'classic' | 'expert';
+  points: number;
+  rawScore: string;
+  perfect: boolean;
 }
 
 const PROFILE_STORAGE_KEY = 'lpq:profile:v1';
@@ -197,6 +205,57 @@ export async function fetchLeaderboard(params: {
     { method: 'GET' },
     profile?.playerId,
   );
+}
+
+const SERVER_TODAY_CACHE_KEY = 'lpq:server-today:v1';
+
+export function loadCachedServerTodayScores(dateKey: string): Partial<Record<GameId, ServerTodayScore>> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(SERVER_TODAY_CACHE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as { dateKey?: string; scores?: Partial<Record<GameId, ServerTodayScore>> };
+    if (parsed.dateKey !== dateKey || !parsed.scores) return {};
+    return parsed.scores;
+  } catch {
+    return {};
+  }
+}
+
+export function saveCachedServerTodayScores(
+  dateKey: string,
+  scores: ServerTodayScore[],
+): Partial<Record<GameId, ServerTodayScore>> {
+  const map: Partial<Record<GameId, ServerTodayScore>> = {};
+  for (const s of scores) {
+    map[s.gameId] = s;
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(
+        SERVER_TODAY_CACHE_KEY,
+        JSON.stringify({ dateKey, scores: map }),
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  return map;
+}
+
+export async function fetchTodayServerScores(
+  dateKey: string,
+): Promise<Partial<Record<GameId, ServerTodayScore>>> {
+  const profile = loadLocalProfile();
+  if (!profile) return {};
+  const qs = new URLSearchParams({ date: dateKey });
+  const res = await apiJson<{ scores: ServerTodayScore[] }>(
+    `/api/scores/today?${qs.toString()}`,
+    { method: 'GET' },
+    profile.playerId,
+  );
+  if (!res.ok) return loadCachedServerTodayScores(dateKey);
+  return saveCachedServerTodayScores(dateKey, res.data.scores ?? []);
 }
 
 export async function createLeague(

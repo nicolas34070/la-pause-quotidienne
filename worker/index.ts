@@ -28,6 +28,63 @@ const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+// Lightweight per-isolate rate limiter (protects against burst spam on public endpoints)
+const rateBuckets = new Map<string, number[]>();
+
+function checkRateLimit(
+  request: Request,
+  bucket: string,
+  maxRequests: number,
+  windowMs: number,
+): Response | null {
+  const ip =
+    request.headers.get('CF-Connecting-IP') ||
+    request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim() ||
+    'unknown';
+  const key = `${bucket}:${ip}`;
+  const now = Date.now();
+  const cutoff = now - windowMs;
+  const timestamps = (rateBuckets.get(key) ?? []).filter((t) => t > cutoff);
+
+  if (timestamps.length >= maxRequests) {
+    const retryAfterSec = Math.max(1, Math.ceil((timestamps[0]! + windowMs - now) / 1000));
+    logEvent('warn', 'rate_limit_exceeded', { bucket, ip });
+    return jsonResponse(
+      { ok: false, error: 'Trop de requêtes. Merci de réessayer dans quelques instants.' },
+      429,
+      { 'Retry-After': String(retryAfterSec) },
+    );
+  }
+
+  timestamps.push(now);
+  rateBuckets.set(key, timestamps);
+  if (rateBuckets.size > 5000) {
+    // Prevent unbounded growth in long-lived isolates
+    const oldestKey = rateBuckets.keys().next().value;
+    if (oldestKey) rateBuckets.delete(oldestKey);
+  }
+  return null;
+}
+
+function isDateKeyWithinAllowedWindow(dateKey: string): boolean {
+  if (!DATE_KEY_REGEX.test(dateKey)) return false;
+  const [y, m, d] = dateKey.split('-').map(Number);
+  if (!y || !m || !d) return false;
+  const parsed = new Date(Date.UTC(y, m - 1, d));
+  if (
+    parsed.getUTCFullYear() !== y ||
+    parsed.getUTCMonth() !== m - 1 ||
+    parsed.getUTCDate() !== d
+  ) {
+    return false;
+  }
+  const now = new Date();
+  const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const diffDays = Math.abs(parsed.getTime() - todayUtc) / 86_400_000;
+  // Allow +/- 1 day to accommodate all user timezones (UTC-12 to UTC+14)
+  return diffDays <= 1;
+}
+
 const VALID_TOPICS: Record<string, string> = {
   suggestion: 'Suggestion de contenu',
   correction: 'Signalement d’erreur',
@@ -334,6 +391,12 @@ async function handleScoreSubmit(request: Request, db: D1Database): Promise<Resp
   if (!DATE_KEY_REGEX.test(dateKey)) {
     return jsonResponse({ ok: false, error: 'Date invalide.' }, 400);
   }
+  if (!isDateKeyWithinAllowedWindow(dateKey)) {
+    return jsonResponse(
+      { ok: false, error: 'Seuls les scores du jour en cours peuvent être enregistrés.' },
+      400,
+    );
+  }
   if (!GAME_IDS.has(gameId)) {
     return jsonResponse({ ok: false, error: 'Jeu invalide.' }, 400);
   }
@@ -366,6 +429,44 @@ async function handleScoreSubmit(request: Request, db: D1Database): Promise<Resp
     .run();
 
   return jsonResponse({ ok: true, inserted: (res.meta.changes ?? 0) > 0 });
+}
+
+async function handleScoresTodayGet(request: Request, db: D1Database): Promise<Response> {
+  const playerId = request.headers.get('X-Player-Id')?.trim();
+  if (!playerId) {
+    return jsonResponse({ ok: false, error: 'Identifiant joueur manquant.' }, 401);
+  }
+
+  const url = new URL(request.url);
+  const dateParam = url.searchParams.get('date') || new Date().toISOString().slice(0, 10);
+  if (!DATE_KEY_REGEX.test(dateParam)) {
+    return jsonResponse({ ok: false, error: 'Date invalide.' }, 400);
+  }
+
+  const rows = await db
+    .prepare(
+      `SELECT game_id, mode, points, raw_score, perfect
+       FROM scores
+       WHERE player_id = ? AND date_key = ?`,
+    )
+    .bind(playerId, dateParam)
+    .all<{
+      game_id: string;
+      mode: 'classic' | 'expert';
+      points: number;
+      raw_score: string;
+      perfect: number;
+    }>();
+
+  const scores = (rows.results ?? []).map((row) => ({
+    gameId: row.game_id,
+    mode: row.mode,
+    points: Number(row.points ?? 0),
+    rawScore: row.raw_score,
+    perfect: Number(row.perfect ?? 0) === 1,
+  }));
+
+  return jsonResponse({ ok: true, dateKey: dateParam, scores });
 }
 
 // ============================================================================
@@ -446,7 +547,6 @@ async function handleLeaderboardGet(request: Request, db: D1Database): Promise<R
 
   const entries = (rows.results ?? []).map((row, idx) => ({
     rank: idx + 1,
-    playerId: row.player_id,
     pseudo: row.pseudo,
     totalPoints: Number(row.total_points ?? 0),
     gamesCount: Number(row.games_count ?? 0),
@@ -455,6 +555,71 @@ async function handleLeaderboardGet(request: Request, db: D1Database): Promise<R
     isMe: currentPlayerId !== null && row.player_id === currentPlayerId,
   }));
 
+  // If the current player is not in the top 100, compute their exact rank & stats
+  let me: {
+    rank: number;
+    pseudo: string;
+    totalPoints: number;
+    gamesCount: number;
+    expertCount: number;
+    perfectCount: number;
+    isMe: true;
+  } | null = null;
+
+  if (currentPlayerId && !entries.some((e) => e.isMe)) {
+    const meParams: Array<string | number> = [...params, currentPlayerId];
+    const meSql = `
+      WITH ranked AS (
+        SELECT
+          p.id AS player_id,
+          p.pseudo AS pseudo,
+          SUM(s.points) AS total_points,
+          COUNT(*) AS games_count,
+          SUM(CASE WHEN s.mode = 'expert' THEN 1 ELSE 0 END) AS expert_count,
+          SUM(s.perfect) AS perfect_count,
+          ROW_NUMBER() OVER (
+            ORDER BY
+              SUM(s.points) DESC,
+              SUM(CASE WHEN s.mode = 'expert' THEN 1 ELSE 0 END) DESC,
+              COUNT(*) DESC,
+              MIN(s.submitted_at) ASC
+          ) AS rank_num
+        FROM scores s
+        INNER JOIN players p ON p.id = s.player_id
+        ${joinLeague}
+        WHERE ${whereClauses.join(' AND ')}
+        GROUP BY p.id, p.pseudo
+      )
+      SELECT rank_num, pseudo, total_points, games_count, expert_count, perfect_count
+      FROM ranked
+      WHERE player_id = ?
+    `;
+
+    const meRow = await db
+      .prepare(meSql)
+      .bind(...meParams)
+      .first<{
+        rank_num: number;
+        pseudo: string;
+        total_points: number;
+        games_count: number;
+        expert_count: number;
+        perfect_count: number;
+      }>();
+
+    if (meRow) {
+      me = {
+        rank: Number(meRow.rank_num),
+        pseudo: meRow.pseudo,
+        totalPoints: Number(meRow.total_points ?? 0),
+        gamesCount: Number(meRow.games_count ?? 0),
+        expertCount: Number(meRow.expert_count ?? 0),
+        perfectCount: Number(meRow.perfect_count ?? 0),
+        isMe: true,
+      };
+    }
+  }
+
   return jsonResponse({
     ok: true,
     period,
@@ -462,6 +627,7 @@ async function handleLeaderboardGet(request: Request, db: D1Database): Promise<R
     dateRange: { start, end },
     league: leagueInfo,
     entries,
+    me,
   });
 }
 
@@ -541,6 +707,14 @@ async function handleLeagueJoin(request: Request, db: D1Database): Promise<Respo
     return jsonResponse({ ok: false, error: 'Code de ligue invalide.' }, 400);
   }
 
+  const playerExists = await db
+    .prepare(`SELECT id FROM players WHERE id = ?`)
+    .bind(playerId)
+    .first<{ id: string }>();
+  if (!playerExists) {
+    return jsonResponse({ ok: false, error: 'Profil introuvable.' }, 404);
+  }
+
   const league = await db
     .prepare(`SELECT id, code, name FROM leagues WHERE code = ?`)
     .bind(code)
@@ -580,6 +754,16 @@ async function handleLeagueLeave(request: Request, db: D1Database): Promise<Resp
   await db
     .prepare(`DELETE FROM league_members WHERE league_id = ? AND player_id = ?`)
     .bind(leagueId, playerId)
+    .run();
+
+  // Clean up orphaned league if no members remain
+  await db
+    .prepare(
+      `DELETE FROM leagues
+       WHERE id = ?
+         AND NOT EXISTS (SELECT 1 FROM league_members WHERE league_id = ?)`,
+    )
+    .bind(leagueId, leagueId)
     .run();
 
   const leagues = await fetchPlayerLeagues(db, playerId);
@@ -716,6 +900,8 @@ export default {
       if (request.method !== 'POST') {
         return jsonResponse({ ok: false, error: 'Méthode non autorisée.' }, 405, { Allow: 'POST' });
       }
+      const limited = checkRateLimit(request, 'contact', 5, 10 * 60_000);
+      if (limited) return limited;
       return handleContactPost(request, env);
     }
 
@@ -729,19 +915,32 @@ export default {
 
       try {
         if (pathname === '/api/profile') {
-          if (request.method === 'POST') return await handleProfileCreate(request, env.DB);
+          if (request.method === 'POST') {
+            const limited = checkRateLimit(request, 'profile_create', 10, 10 * 60_000);
+            if (limited) return limited;
+            return await handleProfileCreate(request, env.DB);
+          }
           if (request.method === 'GET') return await handleProfileGet(request, env.DB);
           if (request.method === 'PATCH') return await handleProfileUpdate(request, env.DB);
           return jsonResponse({ ok: false, error: 'Méthode non autorisée.' }, 405);
         }
 
         if (pathname === '/api/profile/recover') {
-          if (request.method === 'POST') return await handleProfileRecover(request, env.DB);
+          if (request.method === 'POST') {
+            const limited = checkRateLimit(request, 'profile_recover', 15, 10 * 60_000);
+            if (limited) return limited;
+            return await handleProfileRecover(request, env.DB);
+          }
           return jsonResponse({ ok: false, error: 'Méthode non autorisée.' }, 405);
         }
 
         if (pathname === '/api/scores') {
           if (request.method === 'POST') return await handleScoreSubmit(request, env.DB);
+          return jsonResponse({ ok: false, error: 'Méthode non autorisée.' }, 405);
+        }
+
+        if (pathname === '/api/scores/today') {
+          if (request.method === 'GET') return await handleScoresTodayGet(request, env.DB);
           return jsonResponse({ ok: false, error: 'Méthode non autorisée.' }, 405);
         }
 
@@ -751,7 +950,11 @@ export default {
         }
 
         if (pathname === '/api/leagues') {
-          if (request.method === 'POST') return await handleLeagueCreate(request, env.DB);
+          if (request.method === 'POST') {
+            const limited = checkRateLimit(request, 'league_create', 10, 10 * 60_000);
+            if (limited) return limited;
+            return await handleLeagueCreate(request, env.DB);
+          }
           return jsonResponse({ ok: false, error: 'Méthode non autorisée.' }, 405);
         }
 

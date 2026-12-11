@@ -8,7 +8,7 @@
   import { parseRoute, pushRoute, type AppRoute } from './lib/router';
   import { applyGlobalTheme, loadGlobalTheme, type ThemeMode } from './lib/theme';
   import { loadLocalProfile, refreshProfile, type PlayerProfile } from './lib/leaderboard';
-  import { syncTodayScoresToServer } from './lib/dailySummary';
+  import { pullTodayScoresFromServer, syncTodayScoresToServer } from './lib/dailySummary';
 
   interface GameComponentProps {
     theme: ThemeMode;
@@ -16,6 +16,7 @@
     onGoHome: () => void;
     onNavigateGame: (id: GameId) => void;
     onOpenContact: (game: GameId) => void;
+    onOpenLeaderboard: () => void;
   }
 
   let route = $state<AppRoute>(
@@ -28,6 +29,8 @@
   let contactGame = $state<GameId | 'general'>('general');
   let showLeaderboard = $state(false);
   let showProfile = $state(false);
+  let pendingJoinCode = $state<string | null>(null);
+  let syncVersion = $state(0);
 
   let loadedGame = $state<{ id: GameId; component: Component<GameComponentProps> } | null>(null);
   let loadError = $state<string | null>(null);
@@ -85,11 +88,27 @@
     };
     window.addEventListener('popstate', onPopState);
 
+    // Handle direct league invite link (?join=CODE)
+    const params = new URLSearchParams(window.location.search);
+    const joinParam = params.get('join')?.trim().toUpperCase();
+    if (joinParam && joinParam.length >= 4 && joinParam.length <= 12) {
+      pendingJoinCode = joinParam;
+      showProfile = true;
+      params.delete('join');
+      const cleanQuery = params.toString();
+      const cleanUrl = `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}${window.location.hash}`;
+      window.history.replaceState(window.history.state, '', cleanUrl);
+    }
+
     if (profile) {
       void refreshProfile(profile.playerId).then((res) => {
         if (res.ok) profile = res.profile;
       });
-      void syncTodayScoresToServer();
+      void syncTodayScoresToServer().then(() =>
+        pullTodayScoresFromServer().then(() => {
+          syncVersion += 1;
+        }),
+      );
     }
 
     return () => window.removeEventListener('popstate', onPopState);
@@ -119,6 +138,7 @@
   <HubPage
     {theme}
     {profile}
+    {syncVersion}
     onToggleTheme={handleToggleTheme}
     onSelectGame={handleNavigateGame}
     onOpenLeaderboard={() => (showLeaderboard = true)}
@@ -143,6 +163,7 @@
       onGoHome={handleGoHome}
       onNavigateGame={handleNavigateGame}
       onOpenContact={(g) => handleOpenContact(g)}
+      onOpenLeaderboard={() => (showLeaderboard = true)}
     />
   {/key}
 {:else}
@@ -167,7 +188,10 @@
 <ProfileModal
   open={showProfile}
   {profile}
+  {pendingJoinCode}
   onProfileChange={(next) => (profile = next)}
+  onScoresSynced={() => (syncVersion += 1)}
+  onConsumeJoinCode={() => (pendingJoinCode = null)}
   onClose={() => (showProfile = false)}
 />
 

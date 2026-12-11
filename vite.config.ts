@@ -14,8 +14,8 @@ function siteMetaPlugin(siteUrl: string): Plugin {
         ? `<meta property="og:url" content="${normalizedUrl}/" />`
         : '';
       const ogImageUrl = normalizedUrl
-        ? `${normalizedUrl}/og-image.svg`
-        : '/og-image.svg';
+        ? `${normalizedUrl}/og-image.png`
+        : '/og-image.png';
 
       return html
         .replace('<!-- __CANONICAL__ -->', canonicalTag)

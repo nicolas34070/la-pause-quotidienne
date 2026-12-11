@@ -76,7 +76,16 @@
       onClose();
     }
   }
+
+  function handleKeydown(event: KeyboardEvent): void {
+    if (open && event.key === 'Escape') {
+      event.preventDefault();
+      onClose();
+    }
+  }
 </script>
+
+<svelte:window onkeydown={handleKeydown} />
 
 {#if open}
   <div class="modal-backdrop" role="presentation" onclick={handleBackdropClick}>

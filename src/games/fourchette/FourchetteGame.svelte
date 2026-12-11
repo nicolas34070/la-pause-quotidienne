@@ -37,9 +37,10 @@
     onGoHome: () => void;
     onNavigateGame: (id: GameId) => void;
     onOpenContact: (game: GameId) => void;
+    onOpenLeaderboard: () => void;
   }
 
-  let { theme, onToggleTheme, onGoHome, onNavigateGame, onOpenContact }: Props = $props();
+  let { theme, onToggleTheme, onGoHome, onNavigateGame, onOpenContact, onOpenLeaderboard }: Props = $props();
 
   const allQuestions = questionsData as Question[];
   const dateKey = getLocalDateKey();
@@ -312,6 +313,7 @@
       onClose={() => (showResults = false)}
       {onNavigateGame}
       {onGoHome}
+      {onOpenLeaderboard}
     />
   {/if}
 

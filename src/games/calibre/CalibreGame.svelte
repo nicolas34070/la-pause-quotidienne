@@ -28,9 +28,10 @@
     onGoHome: () => void;
     onNavigateGame: (id: GameId) => void;
     onOpenContact: (game: GameId) => void;
+    onOpenLeaderboard: () => void;
   }
 
-  let { theme, onToggleTheme, onGoHome, onNavigateGame, onOpenContact }: Props = $props();
+  let { theme, onToggleTheme, onGoHome, onNavigateGame, onOpenContact, onOpenLeaderboard }: Props = $props();
 
   const dateKey = getLocalDateKey();
   const challenge = buildDailyChallenge(dateKey);
@@ -214,6 +215,7 @@
       onClose={() => (showResult = false)}
       {onNavigateGame}
       {onGoHome}
+      {onOpenLeaderboard}
     />
   {/if}
 

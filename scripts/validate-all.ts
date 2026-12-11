@@ -8,18 +8,12 @@ const scripts = [
   'scripts/validate-timeliner.ts',
 ];
 
-const tsxBin = resolve(
-  process.cwd(),
-  'node_modules',
-  '.bin',
-  process.platform === 'win32' ? 'tsx.cmd' : 'tsx',
-);
+const tsxCli = resolve(process.cwd(), 'node_modules', 'tsx', 'dist', 'cli.mjs');
 
 for (const script of scripts) {
   console.log(`\n▶ Validation : ${script}`);
-  execFileSync(tsxBin, [script], {
+  execFileSync(process.execPath, [tsxCli, script], {
     stdio: 'inherit',
-    shell: process.platform === 'win32',
   });
 }
 

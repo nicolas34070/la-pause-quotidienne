@@ -37,9 +37,10 @@
     onGoHome: () => void;
     onNavigateGame: (id: GameId) => void;
     onOpenContact: (game: GameId) => void;
+    onOpenLeaderboard: () => void;
   }
 
-  let { theme, onToggleTheme, onGoHome, onNavigateGame, onOpenContact }: Props = $props();
+  let { theme, onToggleTheme, onGoHome, onNavigateGame, onOpenContact, onOpenLeaderboard }: Props = $props();
 
   const events: HistoricalEvent[] = EventsDatasetSchema.parse(rawEvents);
   const todayDate = formatLocalDate();
@@ -228,7 +229,38 @@
       showResultModal = true;
     }, 850);
   }
+
+  function handleKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      if (showHelpModal) {
+        event.preventDefault();
+        showHelpModal = false;
+      } else if (showResultModal) {
+        event.preventDefault();
+        showResultModal = false;
+      }
+      return;
+    }
+
+    const target = event.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
+        target.isContentEditable)
+    ) {
+      return;
+    }
+
+    if (event.key === '?' && !showHelpModal && !showResultModal) {
+      event.preventDefault();
+      showHelpModal = true;
+    }
+  }
 </script>
+
+<svelte:window onkeydown={handleKeydown} />
 
 <div class="lpq-shell" data-game="timeliner">
   <GameHeader
@@ -326,6 +358,7 @@
       onClose={() => (showResultModal = false)}
       {onNavigateGame}
       {onGoHome}
+      {onOpenLeaderboard}
     />
   {/if}
 

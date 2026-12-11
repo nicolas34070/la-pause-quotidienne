@@ -5,6 +5,7 @@
     formatTodayLabel,
     getDailySummaries,
     getGlobalDailyTotals,
+    syncGlobalStats,
   } from '../lib/dailySummary';
   import type { PlayerProfile } from '../lib/leaderboard';
   import type { ThemeMode } from '../lib/theme';
@@ -14,6 +15,7 @@
   interface Props {
     theme: ThemeMode;
     profile: PlayerProfile | null;
+    syncVersion?: number;
     onToggleTheme: () => void;
     onSelectGame: (id: GameId) => void;
     onOpenLeaderboard: () => void;
@@ -24,6 +26,7 @@
   let {
     theme,
     profile,
+    syncVersion = 0,
     onToggleTheme,
     onSelectGame,
     onOpenLeaderboard,
@@ -32,8 +35,18 @@
   }: Props = $props();
 
   const todayLabel = formatTodayLabel();
-  const summaries = $derived(getDailySummaries());
-  const totals = $derived(getGlobalDailyTotals());
+  const summaries = $derived.by(() => {
+    void syncVersion;
+    return getDailySummaries();
+  });
+  const totals = $derived.by(() => {
+    void syncVersion;
+    return getGlobalDailyTotals();
+  });
+  const globalStats = $derived.by(() => {
+    void syncVersion;
+    return syncGlobalStats();
+  });
   const completedCount = $derived(totals.completedCount);
   const nextUnplayed = $derived(
     GAMES.find((g) => summaries[g.id].status !== 'done') ?? null,
@@ -187,6 +200,26 @@
             </button>
           {/if}
         </div>
+
+        {#if globalStats.bestDailyPoints > 0 || globalStats.totalFullDays > 0}
+          <div class="global-stats-strip" aria-label="Vos records globaux">
+            {#if globalStats.currentFullStreak > 0}
+              <span class="gstat-pill" title="Jours consécutifs avec les 4 jeux terminés">
+                🔥 <strong>{globalStats.currentFullStreak}</strong> jour{globalStats.currentFullStreak > 1 ? 's' : ''} à 4/4
+              </span>
+            {/if}
+            {#if globalStats.bestDailyPoints > 0}
+              <span class="gstat-pill" title="Meilleur total cumulé sur une journée">
+                ⭐ Record : <strong>{globalStats.bestDailyPoints} pts</strong>
+              </span>
+            {/if}
+            {#if globalStats.totalFullDays > 0}
+              <span class="gstat-pill" title="Nombre total de pauses complètes">
+                📅 <strong>{globalStats.totalFullDays}</strong> pause{globalStats.totalFullDays > 1 ? 's' : ''} complète{globalStats.totalFullDays > 1 ? 's' : ''}
+              </span>
+            {/if}
+          </div>
+        {/if}
 
         {#if !nextUnplayed}
           <div class="hub-countdown" aria-live="polite">
@@ -474,6 +507,32 @@
     color: var(--good);
     font-size: 0.88rem;
     font-weight: 600;
+  }
+
+  .global-stats-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 2px;
+  }
+
+  .gstat-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    font-size: 0.76rem;
+    color: var(--ink-secondary);
+  }
+
+  .gstat-pill strong {
+    font-family: var(--font-mono);
+    color: var(--ink);
   }
 
   .hub-countdown {

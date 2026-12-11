@@ -1,5 +1,9 @@
 import { GAMES, type GameId } from './games';
-import { submitScore } from './leaderboard';
+import {
+  fetchTodayServerScores,
+  loadCachedServerTodayScores,
+  submitScore,
+} from './leaderboard';
 import { getLocalDateKey } from '../games/calibre/engine/date';
 import { loadPlayerStats as loadCalibreStats, loadSavedGame as loadCalibreGame } from '../games/calibre/engine/storage';
 import { loadDailyProgress as loadFourchetteGame, loadPlayerStats as loadFourchetteStats } from '../games/fourchette/engine/storage';
@@ -138,7 +142,9 @@ export function getDailySummaries(
     }
   }
 
-  return {
+  const serverToday = loadCachedServerTodayScores(dateKey);
+
+  const rawSummaries: Record<GameId, GameDailySummary> = {
     calibre: {
       id: 'calibre',
       status: calibreStatus,
@@ -184,6 +190,26 @@ export function getDailySummaries(
       isExpert: timelinerExpert,
     },
   };
+
+  // Merge server-synced scores for today (useful when recovering a profile on another device)
+  for (const g of GAMES) {
+    const local = rawSummaries[g.id];
+    const remote = serverToday[g.id];
+    if (local.status !== 'done' && remote) {
+      rawSummaries[g.id] = {
+        ...local,
+        status: 'done',
+        scoreLabel: remote.rawScore || `${remote.points} pts`,
+        progressLabel: null,
+        points: remote.points,
+        maxPoints: remote.mode === 'expert' ? 200 : 100,
+        perfect: remote.perfect,
+        isExpert: remote.mode === 'expert',
+      };
+    }
+  }
+
+  return rawSummaries;
 }
 
 export function getGlobalDailyTotals(dateKey: string = getLocalDateKey()): {
@@ -243,9 +269,93 @@ export function buildGlobalShareText(
   return lines.join('\n');
 }
 
+export interface GlobalStats {
+  currentFullStreak: number;
+  bestFullStreak: number;
+  totalFullDays: number;
+  bestDailyPoints: number;
+  lastFullDateKey: string | null;
+}
+
+const GLOBAL_STATS_KEY = 'lpq:global-stats:v1';
+
+function getPreviousDateKey(dateKey: string): string {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const dt = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1, (d ?? 1) - 1));
+  return dt.toISOString().slice(0, 10);
+}
+
+export function loadGlobalStats(): GlobalStats {
+  const fallback: GlobalStats = {
+    currentFullStreak: 0,
+    bestFullStreak: 0,
+    totalFullDays: 0,
+    bestDailyPoints: 0,
+    lastFullDateKey: null,
+  };
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const raw = window.localStorage.getItem(GLOBAL_STATS_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<GlobalStats>;
+    return {
+      currentFullStreak: Number(parsed.currentFullStreak ?? 0),
+      bestFullStreak: Number(parsed.bestFullStreak ?? 0),
+      totalFullDays: Number(parsed.totalFullDays ?? 0),
+      bestDailyPoints: Number(parsed.bestDailyPoints ?? 0),
+      lastFullDateKey: typeof parsed.lastFullDateKey === 'string' ? parsed.lastFullDateKey : null,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function syncGlobalStats(dateKey: string = getLocalDateKey()): GlobalStats {
+  const current = loadGlobalStats();
+  const totals = getGlobalDailyTotals(dateKey);
+  const next: GlobalStats = { ...current };
+  let changed = false;
+
+  if (totals.totalPoints > next.bestDailyPoints) {
+    next.bestDailyPoints = totals.totalPoints;
+    changed = true;
+  }
+
+  const yesterday = getPreviousDateKey(dateKey);
+  if (
+    next.lastFullDateKey &&
+    next.lastFullDateKey !== dateKey &&
+    next.lastFullDateKey !== yesterday &&
+    next.currentFullStreak > 0
+  ) {
+    next.currentFullStreak = 0;
+    changed = true;
+  }
+
+  if (totals.completedCount === GAMES.length && next.lastFullDateKey !== dateKey) {
+    const isConsecutive = next.lastFullDateKey === yesterday;
+    next.currentFullStreak = isConsecutive ? next.currentFullStreak + 1 : 1;
+    next.bestFullStreak = Math.max(next.bestFullStreak, next.currentFullStreak);
+    next.totalFullDays += 1;
+    next.lastFullDateKey = dateKey;
+    changed = true;
+  }
+
+  if (changed && typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(GLOBAL_STATS_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  return next;
+}
+
 export async function syncTodayScoresToServer(
   dateKey: string = getLocalDateKey(),
 ): Promise<void> {
+  syncGlobalStats(dateKey);
   const summaries = getDailySummaries(dateKey);
   for (const g of GAMES) {
     const s = summaries[g.id];
@@ -260,4 +370,11 @@ export async function syncTodayScoresToServer(
       });
     }
   }
+}
+
+export async function pullTodayScoresFromServer(
+  dateKey: string = getLocalDateKey(),
+): Promise<void> {
+  await fetchTodayServerScores(dateKey);
+  syncGlobalStats(dateKey);
 }

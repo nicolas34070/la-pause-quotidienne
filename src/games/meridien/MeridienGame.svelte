@@ -38,9 +38,10 @@
     onGoHome: () => void;
     onNavigateGame: (id: GameId) => void;
     onOpenContact: (game: GameId) => void;
+    onOpenLeaderboard: () => void;
   }
 
-  let { theme, onToggleTheme, onGoHome, onNavigateGame, onOpenContact }: Props = $props();
+  let { theme, onToggleTheme, onGoHome, onNavigateGame, onOpenContact, onOpenLeaderboard }: Props = $props();
 
   const places = rawPlaces as Place[];
   const placeById = new Map<string, Place>(places.map((p) => [p.id, p]));
@@ -403,6 +404,7 @@
       onClose={() => (showResults = false)}
       {onNavigateGame}
       {onGoHome}
+      {onOpenLeaderboard}
     />
   {/if}
 

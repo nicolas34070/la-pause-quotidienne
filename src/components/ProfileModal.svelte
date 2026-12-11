@@ -8,16 +8,27 @@
     updatePseudo,
     type PlayerProfile,
   } from '../lib/leaderboard';
-  import { syncTodayScoresToServer } from '../lib/dailySummary';
+  import { pullTodayScoresFromServer, syncTodayScoresToServer } from '../lib/dailySummary';
 
   interface Props {
     open: boolean;
     profile: PlayerProfile | null;
+    pendingJoinCode?: string | null;
     onProfileChange: (next: PlayerProfile) => void;
+    onScoresSynced?: () => void;
+    onConsumeJoinCode?: () => void;
     onClose: () => void;
   }
 
-  let { open, profile, onProfileChange, onClose }: Props = $props();
+  let {
+    open,
+    profile,
+    pendingJoinCode = null,
+    onProfileChange,
+    onScoresSynced,
+    onConsumeJoinCode,
+    onClose,
+  }: Props = $props();
 
   let setupTab = $state<'create' | 'recover'>('create');
   let pseudoInput = $state('');
@@ -38,8 +49,18 @@
       errorMsg = '';
       infoMsg = '';
       showRecoverBox = false;
+      if (pendingJoinCode) {
+        leagueCodeInput = pendingJoinCode;
+      }
     }
   });
+
+  function buildLeagueInviteUrl(code: string): string {
+    const base =
+      (import.meta.env.VITE_SITE_URL as string | undefined)?.trim().replace(/\/+$/, '') ||
+      (typeof window !== 'undefined' ? window.location.origin : '');
+    return `${base}/?join=${encodeURIComponent(code)}`;
+  }
 
   async function copyText(key: string, text: string): Promise<void> {
     try {
@@ -67,6 +88,16 @@
     }
     onProfileChange(res.profile);
     await syncTodayScoresToServer();
+    if (pendingJoinCode) {
+      const joined = await joinLeague(res.profile.playerId, pendingJoinCode);
+      onConsumeJoinCode?.();
+      if (joined.ok) {
+        onProfileChange({ ...res.profile, leagues: joined.leagues });
+        leagueCodeInput = '';
+        infoMsg = `Profil créé et ligue « ${joined.league.name} » rejointe !`;
+        return;
+      }
+    }
     infoMsg = 'Profil créé ! Vos scores du jour sont enregistrés.';
   }
 
@@ -100,9 +131,19 @@
     }
     onProfileChange(res.profile);
     await syncTodayScoresToServer();
+    await pullTodayScoresFromServer();
+    onScoresSynced?.();
+    if (pendingJoinCode) {
+      const joined = await joinLeague(res.profile.playerId, pendingJoinCode);
+      onConsumeJoinCode?.();
+      if (joined.ok) {
+        onProfileChange({ ...res.profile, leagues: joined.leagues });
+        leagueCodeInput = '';
+      }
+    }
     recoveryInput = '';
     showRecoverBox = false;
-    infoMsg = `Profil « ${res.profile.pseudo} » restauré !`;
+    infoMsg = `Profil « ${res.profile.pseudo} » restauré et synchronisé !`;
   }
 
   async function handleCreateLeague(e: SubmitEvent): Promise<void> {
@@ -135,6 +176,7 @@
       return;
     }
     leagueCodeInput = '';
+    onConsumeJoinCode?.();
     onProfileChange({ ...profile, leagues: res.leagues });
     infoMsg = `Vous avez rejoint la ligue « ${res.league.name} » !`;
   }
@@ -155,7 +197,16 @@
   function handleBackdropClick(e: MouseEvent): void {
     if (e.target === e.currentTarget) onClose();
   }
+
+  function handleKeydown(e: KeyboardEvent): void {
+    if (open && e.key === 'Escape') {
+      e.preventDefault();
+      onClose();
+    }
+  }
 </script>
+
+<svelte:window onkeydown={handleKeydown} />
 
 {#if open}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -172,6 +223,16 @@
       {/if}
       {#if infoMsg}
         <p class="msg info" role="status">{infoMsg}</p>
+      {/if}
+      {#if pendingJoinCode && !infoMsg}
+        <p class="msg invite" role="status">
+          Invitation à une ligue détectée (code <code>{pendingJoinCode}</code>)
+          {#if !profile}
+            — choisissez votre pseudo pour la rejoindre automatiquement !
+          {:else}
+            — cliquez sur « Rejoindre » ci-dessous.
+          {/if}
+        </p>
       {/if}
 
       {#if !profile}
@@ -280,9 +341,17 @@
                       <button
                         type="button"
                         class="mini-btn"
+                        onclick={() => copyText(`link-${lg.id}`, buildLeagueInviteUrl(lg.code))}
+                        title="Copier un lien d'invitation direct"
+                      >
+                        {copiedKey === `link-${lg.id}` ? '✓ Lien copié' : '🔗 Inviter'}
+                      </button>
+                      <button
+                        type="button"
+                        class="mini-btn"
                         onclick={() => copyText(lg.id, lg.code)}
                       >
-                        {copiedKey === lg.id ? '✓ Copié' : 'Copier code'}
+                        {copiedKey === lg.id ? '✓ Copié' : 'Code'}
                       </button>
                       <button
                         type="button"
@@ -404,6 +473,12 @@
     background: var(--good-bg);
     border: 1px solid var(--good-border);
     color: var(--good);
+  }
+
+  .msg.invite {
+    background: var(--accent-soft);
+    border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+    color: var(--ink);
   }
 
   .field {

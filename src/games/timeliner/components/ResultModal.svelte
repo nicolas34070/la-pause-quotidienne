@@ -23,6 +23,7 @@
     onClose: () => void;
     onNavigateGame: (id: GameId) => void;
     onGoHome: () => void;
+    onOpenLeaderboard?: () => void;
   }
 
   let {
@@ -39,6 +40,7 @@
     onClose,
     onNavigateGame,
     onGoHome,
+    onOpenLeaderboard,
   }: Props = $props();
 
   let copied = $state(false);
@@ -252,7 +254,7 @@
         {/if}
       </div>
 
-      <NextGamesStrip currentGameId="timeliner" {onNavigateGame} {onGoHome} />
+      <NextGamesStrip currentGameId="timeliner" {onNavigateGame} {onGoHome} {onOpenLeaderboard} />
     </div>
   </div>
 {/if}

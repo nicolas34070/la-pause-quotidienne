@@ -25,6 +25,7 @@
   let loading = $state(false);
   let errorMsg = $state('');
   let entries = $state<LeaderboardEntry[]>([]);
+  let meEntry = $state<LeaderboardEntry | null>(null);
 
   async function load(): Promise<void> {
     loading = true;
@@ -39,9 +40,11 @@
     if (!res.ok) {
       errorMsg = res.error;
       entries = [];
+      meEntry = null;
       return;
     }
     entries = res.data.entries;
+    meEntry = res.data.me ?? null;
   }
 
   $effect(() => {
@@ -64,7 +67,16 @@
   function handleBackdropClick(e: MouseEvent): void {
     if (e.target === e.currentTarget) onClose();
   }
+
+  function handleKeydown(e: KeyboardEvent): void {
+    if (open && e.key === 'Escape') {
+      e.preventDefault();
+      onClose();
+    }
+  }
 </script>
+
+<svelte:window onkeydown={handleKeydown} />
 
 {#if open}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -162,7 +174,7 @@
         </p>
       {:else}
         <ol class="lb-list">
-          {#each entries as entry (entry.playerId)}
+          {#each entries as entry (entry.rank)}
             <li class="lb-row" class:is-me={entry.isMe}>
               <span class="lb-rank">{rankDisplay(entry.rank)}</span>
               <div class="lb-player">
@@ -181,6 +193,26 @@
             </li>
           {/each}
         </ol>
+
+        {#if meEntry}
+          <div class="lb-me-sep" aria-hidden="true">•••</div>
+          <div class="lb-row is-me">
+            <span class="lb-rank">{rankDisplay(meEntry.rank)}</span>
+            <div class="lb-player">
+              <span class="lb-pseudo">
+                {meEntry.pseudo}
+                <span class="me-tag">Vous</span>
+              </span>
+              <span class="lb-meta">
+                {meEntry.gamesCount} partie{meEntry.gamesCount > 1 ? 's' : ''}
+                {#if meEntry.expertCount > 0}
+                  · ⚡ {meEntry.expertCount} Expert
+                {/if}
+              </span>
+            </div>
+            <span class="lb-pts">{meEntry.totalPoints} pts</span>
+          </div>
+        {/if}
       {/if}
     </div>
   </div>
@@ -364,5 +396,13 @@
     font-weight: 700;
     color: var(--ink);
     white-space: nowrap;
+  }
+
+  .lb-me-sep {
+    text-align: center;
+    font-size: 0.78rem;
+    letter-spacing: 0.25em;
+    color: var(--ink-muted);
+    padding: 6px 0;
   }
 </style>

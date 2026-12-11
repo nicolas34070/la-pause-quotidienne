@@ -6,9 +6,10 @@
     currentGameId: GameId;
     onNavigateGame: (id: GameId) => void;
     onGoHome: () => void;
+    onOpenLeaderboard?: () => void;
   }
 
-  let { currentGameId, onNavigateGame, onGoHome }: Props = $props();
+  let { currentGameId, onNavigateGame, onGoHome, onOpenLeaderboard }: Props = $props();
 
   const summaries = $derived(getDailySummaries());
   const otherGames = $derived(GAMES.filter((g) => g.id !== currentGameId));
@@ -57,9 +58,16 @@
     {/each}
   </div>
 
-  <button type="button" class="hub-return-btn" onclick={onGoHome}>
-    Retour à La pause quotidienne
-  </button>
+  <div class="next-games-actions">
+    {#if onOpenLeaderboard}
+      <button type="button" class="lb-open-btn" onclick={onOpenLeaderboard}>
+        🏆 Voir le classement
+      </button>
+    {/if}
+    <button type="button" class="hub-return-btn" onclick={onGoHome}>
+      Retour à l’accueil
+    </button>
+  </div>
 </section>
 
 <style>
@@ -150,8 +158,31 @@
     color: var(--good);
   }
 
-  .hub-return-btn {
+  .next-games-actions {
     margin-top: 10px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px;
+  }
+
+  .lb-open-btn {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--border));
+    background: var(--accent-soft);
+    color: var(--ink);
+    font-size: 0.82rem;
+    font-weight: 600;
+    transition: background-color 140ms ease, border-color 140ms ease;
+  }
+
+  .lb-open-btn:hover {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+
+  .hub-return-btn {
     width: 100%;
     padding: 9px 12px;
     border-radius: var(--radius-sm);
